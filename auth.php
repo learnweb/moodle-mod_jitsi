@@ -27,7 +27,64 @@
 require_once(dirname(dirname(dirname(__FILE__))).'/config.php');
 require_once(dirname(dirname(dirname(__FILE__))).'/lib/moodlelib.php');
 require_once(dirname(__FILE__).'/lib.php');
+require_once(__DIR__ . '/api/vendor/autoload.php');
+
 require_login();
+global $DB, $CFG;
+$name = optional_param('name', null, PARAM_TEXT);
+
+$PAGE->set_context(context_system::instance());
+
+$tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
+if ($name) {
+    if (!file_exists(__DIR__ . '/api/vendor/autoload.php')) {
+        throw new \Exception('Api client not found on '.$CFG->wwwroot.'/mod/jitsi/api/vendor/autoload.php');
+    }
+
+    $accountbyname = $DB->get_record('jitsi_record_account', array('name' => $name));
+    if ($accountbyname) {
+        if ($accountbyname->inuse == 1 && $accountbyname->clientaccesstoken == null && $accountbyname->clientrefreshtoken == null) {
+            $accountbyname->inuse = 0;
+            $DB->update_record('jitsi_record_account', $accountbyname);
+        }
+    }
+
+    $accountinuse = $DB->get_record('jitsi_record_account', array('inuse' => 1));
+
+    unset($_SESSION[$tokensessionkey]);
+    if ($accountinuse) {
+        $client = new Google_Client();
+        $client->setClientId($CFG->jitsi_oauth_id);
+        $client->setClientSecret($CFG->jitsi_oauth_secret);
+
+        $tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
+        $client->setAccessToken($accountinuse->clientaccesstoken);
+
+        $t = time();
+        $timediff = $t - $accountinuse->tokencreated;
+
+        if ($timediff > 3599) {
+            $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($accountinuse->clientrefreshtoken);
+
+            $accountinuse->clientaccesstoken = $newaccesstoken['access_token'];
+            $newrefreshaccesstoken = $client->getRefreshToken();
+            $accountinuse->refreshtoken = $newrefreshaccesstoken;
+            $accountinuse->tokencreated = time();
+            $DB->update_record('jitsi_record_account', $accountinuse);
+        }
+
+        $accountinuse->inuse = 0;
+        $DB->update_record('jitsi_record_account', $accountinuse);
+    }
+
+    $_SESSION['name'] = $name;
+}
+
+$accounttab = $DB->get_record('jitsi_record_account', array('name' => $_SESSION['name']));
+if (!$accounttab) {
+    $_SESSION[$tokensessionkey] = null;
+}
+
 if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
     echo "Empty parameters 'jitsi_oauth_id' & 'jitsi_oauth_secret'";
 } else {
@@ -36,6 +93,7 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
     }
 
     require_once(__DIR__ . '/api/vendor/autoload.php');
+
     $oauth2clientid = $CFG->jitsi_oauth_id;
     $oauth2clientsecret = $CFG->jitsi_oauth_secret;
 
@@ -44,17 +102,32 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
     $client->setClientSecret($oauth2clientsecret);
     $client->setScopes('https://www.googleapis.com/auth/youtube');
     $client->setAccessType("offline");
-    $redirect = filter_var('https://' . $_SERVER['HTTP_HOST'] . $_SERVER['PHP_SELF'],
+
+    $httparray = explode(":", $CFG->wwwroot);
+    $principiohttp = $httparray[0].'://';
+
+    $redirect = filter_var($principiohttp . $_SERVER['HTTP_HOST'] . $_SERVER['PHP_SELF'],
               FILTER_SANITIZE_URL);
     $client->setRedirectUri($redirect);
 
     $tokensessionkey = 'token-' . $client->prepareScopes();
+
     if (isset($_GET['code'])) {
-        if (strval($_SESSION['state']) !== strval($_GET['state'])) {
+        $paramstring = base64UrlDecode($_GET['state']);
+        $paramarray = explode("&", $paramstring);
+        $randstring = $paramarray[1];
+        $namestring = $paramarray[0];
+        $randarray = explode("=", $randstring);
+        $namearray = explode("=", $namestring);
+        $rand = $randarray[1];
+        $name = $namearray[1];
+
+        if (strval($_SESSION['rand']) !== strval($rand)) {
             die('The session state did not match.');
         }
         $client->authenticate($_GET['code']);
         $_SESSION[$tokensessionkey] = $client->getAccessToken();
+
         header('Location: ' . $redirect);
     }
 
@@ -64,11 +137,40 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
 
     if ($client->getAccessToken()) {
         try {
-            set_config('jitsi_tokencreated', time(), 'mod_jitsi');
-            set_config('jitsi_clientaccesstoken', $client->getAccessToken()["access_token"], 'mod_jitsi');
-            set_config('jitsi_clientrefreshtoken', $client->getRefreshToken(), 'mod_jitsi');
+            $PAGE->set_url('/mod/jitsi/auth.php');
+            $PAGE->set_title(format_string(get_string('accounts', 'jitsi')));
+            $PAGE->set_heading(format_string(get_string('accounts', 'jitsi')));
+            echo $OUTPUT->header();
 
-            echo "Log OK. You can close this page";
+
+            $accesstoken = $client->getAccessToken()["access_token"];
+            $clientrefreshtoken = $client->getRefreshToken();
+            echo $OUTPUT->box(get_string('accountconnected', 'jitsi'));
+
+            $link = new moodle_url('/mod/jitsi/adminaccounts.php');
+            echo '<a href='.$link.'>'.get_string('back').'</a>';
+
+            $account = $DB->get_record('jitsi_record_account', array('name' => $_SESSION['name']));
+
+            if ($account == null) {
+                $account = new stdClass();
+
+                $time = time();
+
+                $account->name = $_SESSION['name'];
+                $account->clientaccesstoken = $accesstoken;
+                $account->clientrefreshtoken = $clientrefreshtoken;
+                $account->tokencreated = $time;
+                $account->inuse = 1;
+                $DB->insert_record('jitsi_record_account', $account);
+            } else {
+                $time = time();
+                $account->clientaccesstoken = $accesstoken;
+                $account->clientrefreshtoken = $clientrefreshtoken;
+                $account->tokencreated = $time;
+                $account->inuse = 1;
+                $DB->update_record('jitsi_record_account', $account);
+            }
 
         } catch (Google_Service_Exception $e) {
             $htmlbody = sprintf('<p>A service error occurred: <code>%s</code></p>',
@@ -78,18 +180,31 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
                         htmlspecialchars($e->getMessage()));
         }
         $_SESSION[$tokensessionkey] = $client->getAccessToken();
+
+        echo $OUTPUT->footer();
+
     } else if ($oauth2clientid == 'REPLACE_ME') {
         echo "<h3>Client Credentials Required</h3>";
         echo "<p>You need to set <code>\$OAUTH2_CLIENT_ID</code> and";
         echo   "<code>\$OAUTH2_CLIENT_ID</code> before proceeding.";
         echo "<p>";
     } else {
-        $state = mt_rand();
+        $PAGE->set_url('/mod/jitsi/auth.php');
+        $PAGE->set_title(format_string(get_string('accounts', 'jitsi')));
+        $PAGE->set_heading(format_string(get_string('accounts', 'jitsi')));
+        echo $OUTPUT->header();
+
+        $rand = mt_rand();
+        $stateparameters = 'name='.$name.'&rand='.$rand;
+        $state = base64UrlEncode($stateparameters);
         $client->setState($state);
-        $_SESSION['state'] = $state;
+        $_SESSION['rand'] = $rand;
 
         $authurl = $client->createAuthUrl();
         echo "<h3>Authorization Required</h3>";
         echo "<p>You need to <a href=\"$authurl\">authorize access</a> before proceeding.<p>";
+
+        echo $OUTPUT->footer();
     }
+
 }

@@ -24,8 +24,6 @@
 
 namespace mod_jitsi\event;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * The mod_jitsi instance viewed event class
  *
@@ -44,5 +42,12 @@ class course_module_viewed extends \core\event\course_module_viewed {
     protected function init() {
         $this->data['objecttable'] = 'jitsi';
         parent::init();
+    }
+
+    /**
+     * Mapping between log fields and event properties.
+     */
+    public static function get_objectid_mapping() {
+        return array('db' => 'jitsi', 'restore' => 'jitsi');
     }
 }

@@ -27,17 +27,59 @@
 
 require_once(dirname(dirname(dirname(__FILE__))).'/config.php');
 require_once(dirname(__FILE__).'/lib.php');
+require_once("$CFG->libdir/formslib.php");
 
+/**
+ * Form users to call a meeting
+ */
+class userstocall_form extends moodleform {
+    /**
+     * Define the form
+     */
+    public function definition() {
+        global $CFG;
+        $mform = $this->_form; // Don't forget the underscore!.
+
+        $options = array(
+            'ajax' => 'core_user/form_user_selector',
+            'multiple' => true
+        );
+        $mform->addElement('autocomplete', 'userstocall', 'Users', array(), $options);
+        $buttonarray = array();
+        $buttonarray[] = $mform->createElement('submit', 'submitbutton', 'Call');
+        $mform->addGroup($buttonarray, 'buttonar', '', ' ', false);
+    }
+    /**
+     * Validate the form data
+     * @param array $data - array
+     * @param array $files - array files
+     */
+    public function validation($data, $files) {
+        return array();
+    }
+}
 
 global $USER, $DB, $PAGE, $CFG;
 
 $userid = required_param('user', PARAM_INT);
+$fromuserid = optional_param('fromuser', null, PARAM_INT);
+$userstocall = optional_param_array('userstocall', null, PARAM_RAW);
+
 $user = $DB->get_record('user', array('id' => $userid));
+
 $PAGE->set_context(context_system::instance());
+require_login();
 $PAGE->set_url('/mod/jitsi/viewpriv.php', array('user' => $user->id));
 require_login();
 $PAGE->set_title(format_string($user->firstname));
 $PAGE->set_heading(format_string($user->firstname));
+
+if ($userstocall != null) {
+    foreach ($userstocall as $usertocall) {
+        $usertocallob = $DB->get_record('user', array('id' => $usertocall));
+        sendcallprivatesession($user, $usertocallob);
+    }
+}
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('privatesession', 'jitsi', $user->firstname));
@@ -67,16 +109,28 @@ if ($CFG->jitsi_privatesessions) {
     $allowed = explode(',', $fieldssessionname);
     $max = count($allowed);
 
-    $sesparam = $user->username;
+    if ($fromuserid) {
+        $sesparam = $SITE->shortname.'-'.$user->username.'-'.$fromuserid;
+    } else {
+        $sesparam = $SITE->shortname.'-'.$user->username.'-'.$USER->id;
+    }
     $avatar = $CFG->wwwroot.'/user/pix.php/'.$USER->id.'/f1.jpg';
 
     $urlparams = array('avatar' => $avatar, 'nom' => $nom, 'ses' => $sesparam,
-        't' => $moderation);
+        't' => $moderation, 'u' => $userid);
+
+    if ($USER->id != $user->id) {
+        echo "<div class=\"alert alert-warning\" role=\"alert\">";
+        echo get_string('warningprivate', 'jitsi', $user->firstname);
+        echo "</div>";
+    }
 
     echo $OUTPUT->box(get_string('instruction', 'jitsi'));
     echo $OUTPUT->single_button(new moodle_url('/mod/jitsi/sessionpriv.php', $urlparams), get_string('access', 'jitsi'), 'post');
 
+    echo "<p></p>";
     echo $CFG->jitsi_help;
+
 } else {
     echo get_string('privatesessiondisabled', 'jitsi');
 }

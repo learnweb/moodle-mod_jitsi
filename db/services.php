@@ -37,6 +37,17 @@ $functions = array(
                 'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'],
         ),
 
+        'mod_jitsi_participating_session' => array(
+                'classname'   => 'mod_jitsi_external',
+                'methodname'  => 'participating_session',
+                'classpath'   => 'mod/jitsi/classes/external.php',
+                'description' => 'State session recording',
+                'type'        => 'write',
+                'ajax'        => true,
+                'loginrequired' => false,
+                'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'],
+        ),
+
         'mod_jitsi_create_stream' => array(
                 'classname'   => 'mod_jitsi_external',
                 'methodname'  => 'create_stream',
@@ -54,17 +65,6 @@ $functions = array(
                 'description'   => 'Trigger the course module viewed event.',
                 'type'          => 'write',
                 'capabilities'  => 'mod/jitsi:view',
-                'services'      => array(MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'),
-        ),
-
-        'mod_jitsi_create_link' => array(
-                'classname'     => 'mod_jitsi_external',
-                'methodname'    => 'create_link',
-                'classpath'     => 'mod/jitsi/classes/external.php',
-                'description'   => 'Create a link for external user',
-                'type'          => 'read',
-                'ajax'          => true,
-                'loginrequired' => false,
                 'services'      => array(MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'),
         ),
 );

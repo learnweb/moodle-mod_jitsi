@@ -26,8 +26,21 @@ namespace mod_jitsi\privacy;
 
 use core_privacy\local\metadata\collection;
 
+/**
+ * Privacy Subsystem implementation for block_common_courses.
+ *
+ * @package    mod_jitsi
+ * @copyright  2019 Sergio Comerón Sánchez-Paniagua <sergiocomeron@icloud.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 class provider implements \core_privacy\local\metadata\provider, \core_privacy\local\request\data_provider {
 
+    /**
+     * Returns meta data about this system.
+     *
+     * @param   collection     $collection The initialised collection to add items to.
+     * @return  collection     A listing of user data stored through this system.
+     */
     public static function get_metadata(collection $collection) : collection {
         $collection->add_external_location_link('jitsi', [
             'username' => 'privacy:metadata:jitsi:username',

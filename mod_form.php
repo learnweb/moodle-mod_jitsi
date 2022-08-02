@@ -57,16 +57,7 @@ class mod_jitsi_mod_form extends moodleform_mod {
 
         $this->standard_intro_elements();
 
-        if ($CFG->jitsi_invitebuttons == 1) {
-            $mform->addElement('header', 'Share', "Share");
-            $mform->addElement('duration', 'validitytime', get_string('validitytime', 'jitsi'), array('optional' => false,
-                    'defaultunit' => MINSECS, 'units' => array(DAYSECS, HOURSECS, MINSECS)));
-            $mform->setDefault('validitytime', 1);
-            $mform->addHelpButton('validitytime', 'validitytime', 'jitsi');
-        }
-
         $mform->addElement('header', 'availability', get_string('availability', 'assign'));
-        $mform->setExpanded('availability', true);
 
         $name = get_string('allow', 'jitsi');
         $options = array('optional' => true);
@@ -85,8 +76,102 @@ class mod_jitsi_mod_form extends moodleform_mod {
         );
         $mform->addElement('select', 'minpretime', get_string('minpretime', 'jitsi'), $choicesminspre);
         $mform->disabledIf('minpretime', 'timeopen[enabled]');
+        $mform->addHelpButton('minpretime', 'minpretime', 'jitsi');
+
+        if ($CFG->jitsi_invitebuttons == 1) {
+            $optionsinvitation = array('defaulttime' => time() + 86400, 'optional' => true);
+            $mform->addElement('header', 'invitations', get_string('invitations', 'jitsi'));
+            $options = array('optional' => true);
+            $mform->addElement('date_time_selector', 'validitytime', get_string('finishinvitation', 'jitsi'), $optionsinvitation);
+        }
 
         $this->standard_coursemodule_elements();
         $this->add_action_buttons();
+    }
+
+    /**
+     * Add elements for setting the custom completion rules.
+     *
+     * @category completion
+     * @return array List of added element names, or names of wrapping group elements.
+     */
+    public function add_completion_rules() {
+
+        $mform =&  $this->_form;
+
+        $group = [
+            $mform->createElement('checkbox', 'completionminutesenabled', ' ', get_string('completionminutesex', 'jitsi')),
+            $mform->createElement('text', 'completionminutes', ' ', ['size' => 3]),
+        ];
+        $mform->setType('completionminutes', PARAM_INT);
+        $mform->addGroup($group, 'completionminutesgroup', get_string('completionminutes', 'jitsi'), [' '], false);
+        $mform->addHelpButton('completionminutesgroup', 'completionminutes', 'jitsi');
+        $mform->disabledIf('completionminutes', 'completionminutesenabled', 'notchecked');
+
+        return ['completionminutesgroup'];
+    }
+
+    /**
+     * Called during validation to see whether some module-specific completion rules are selected.
+     *
+     * @param array $data Input data not yet validated.
+     * @return bool True if one or more rules is enabled, false if none are.
+     */
+    public function completion_rule_enabled($data) {
+        return (!empty($data['completionminutesenabled']) && $data['completionminutes'] != 0);
+    }
+
+    /**
+     * Get Data
+     */
+    public function get_data() {
+        $data = parent::get_data();
+        if (!$data) {
+            return $data;
+        }
+        if (!empty($data->completionunlocked)) {
+            $autocompletion = !empty($data->completion) && $data->completion == COMPLETION_TRACKING_AUTOMATIC;
+            if (empty($data->completionminutesenabled) || !$autocompletion) {
+                $data->completionminutes = 0;
+            }
+        }
+        return $data;
+    }
+
+    /**
+     * Data validation
+     *
+     * @param array $data Input data to validated.
+     * @param array $files Files uploaded.
+     * @return String error message, if any.
+     */
+    public function validation($data, $files) {
+        $errors = parent::validation($data, $files);
+
+        // Check open and close times are consistent.
+        if ($data['timeopen'] != 0 && $data['timeclose'] != 0 &&
+                $data['timeclose'] < $data['timeopen']) {
+            $errors['timeclose'] = get_string('closebeforeopen', 'jitsi');
+        }
+
+        // Check validitity time is consistent with open and close times.
+        if (($data['validitytime'] != 0 && $data['timeopen'] != 0 && $data['validitytime'] < $data['timeopen']) ||
+                ($data['validitytime'] != 0 && $data['timeclose'] != 0 && $data['validitytime'] > $data['timeclose'])) {
+            $errors['validitytime'] = get_string('validitytimevalidation', 'jitsi');
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Processing data
+     * @param array $defaultvalues - default values
+     */
+    public function data_preprocessing(&$defaultvalues) {
+        $defaultvalues['completionminutesenabled'] =
+            !empty($defaultvalues['completionminutes']) ? 1 : 0;
+        if (empty($defaultvalues['completionminutes'])) {
+            $defaultvalues['completionminutes'] = 1;
+        }
     }
 }

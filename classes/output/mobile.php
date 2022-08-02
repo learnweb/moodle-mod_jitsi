@@ -13,6 +13,12 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * @package    mod_jitsi
+ * @copyright  2019 Sergio Comerón Sánchez-Paniagua <sergiocomeron@icloud.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 namespace mod_jitsi\output;
 
 use context_module;
@@ -49,7 +55,7 @@ class mobile {
             $course = $DB->get_record('course', array('id' => $cm->course), '*', MUST_EXIST);
             $jitsi = $DB->get_record('jitsi', array('id' => $cm->instance), '*', MUST_EXIST);
         } else {
-            print_error('missingparam');
+            throw new \moodle_exception('You must specify a course_module ID');
         }
 
         require_login($course, false, $cm, true, true);
@@ -325,9 +331,9 @@ class mobile {
 
 /**
  * Sanitize strings
- * @param $string - The string to sanitize.
- * @param $forcelowercase - Force the string to lowercase?
- * @param $anal - If set to *true*, will remove all non-alphanumeric characters.
+ * @param string $string - The string to sanitize.
+ * @param boolean $forcelowercase - Force the string to lowercase?
+ * @param boolean $anal - If set to *true*, will remove all non-alphanumeric characters.
  */
 function string_sanitize($string, $forcelowercase = true, $anal = false) {
     $strip = array("~", "`", "!", "@", "#", "$", "%", "^", "&", "*", "(", ")",
