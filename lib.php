@@ -279,7 +279,8 @@ function string_sanitize($string, $forcelowercase = true, $anal = false) {
 function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jitsi, $universal = false,
         $user = null) {
     global $CFG, $DB, $PAGE, $USER;
-    $sessionnorm = str_replace(array(' ', ':', '"'), '', $session);
+    $sessionnorm = str_replace(array(' ', ':', '"', 'º', 'ª', '{', '}', '@', '[', ']', '^', '_', '{',
+            '|', '}', '~', '@', '·', '#', '4', '$', '~', '%', '½', '5', '½', '%'), '', $session);
     if ($teacher == 1) {
         $teacher = true;
         $affiliation = "owner";
@@ -342,11 +343,16 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
         $raisehand = 'raisehand';
     }
 
+    $whiteboard = '';
+    if ($CFG->jitsi_whiteboard == 1 ) {
+        $whiteboard = 'whiteboard';
+    }
+
     $buttons = "['microphone', 'camera', 'closedcaptions', 'desktop', 'fullscreen',
         'fodeviceselection', 'hangup', 'chat', '".$record."', 'etherpad', '".$youtubeoption."',
         'settings', '".$raisehand."', 'videoquality', '".$streamingoption."','filmstrip', '".$invite."', 'stats',
         'shortcuts', 'tileview', '".$bluroption."', 'download', 'help', '".$muteeveryone."',
-        '".$mutevideoeveryone."', '".$security."', '".$participantspane."']";
+        '".$mutevideoeveryone."', '".$security."', '".$participantspane."', '".$whiteboard."']";
 
     echo "<div class=\"row\">";
     echo "<div class=\"col-sm\">";
@@ -360,28 +366,29 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     echo "<div class=\"col-sm-3 text-right\">";
     if ($user == null) {
         if ($CFG->jitsi_livebutton == 1 && has_capability('mod/jitsi:record', $PAGE->context)
-            && $account != null
+            && $account != null && $universal == false
             && ($CFG->jitsi_streamingoption == 1)) {
             echo "<div class=\"text-right\">";
             echo "<div class=\"custom-control custom-switch\">";
-            echo "<input type=\"checkbox\" class=\"custom-control-input\" id=\"recordSwitch\" ";
+            echo "<input type=\"checkbox\" class=\"custom-control-input\" id=\"recordSwitch\"";
             echo "onClick=\"activaGrab($(this));\">";
             echo "  <label class=\"custom-control-label\" for=\"recordSwitch\">"
-                .get_string('streamingandrecording', 'jitsi')."</label>";
+                .addslashes(get_string('streamingandrecording', 'jitsi'))."</label>";
             echo "</div>";
             echo "</div>";
         } else if ($CFG->jitsi_livebutton == 1 && $account != null
-            && $CFG->jitsi_streamingoption == 1) {
+            && $CFG->jitsi_streamingoption == 1 && $universal == true) {
             echo "<div class=\"text-right\">";
             echo "<div class=\"custom-control custom-switch\">";
-            echo "<input type=\"checkbox\" class=\"custom-control-input\" id=\"recordSwitch\" ";
+            echo "<input type=\"checkbox\" class=\"custom-control-input\" id=\"recordSwitch\"";
             echo "onClick=\"activaGrab($(this));\" disabled>";
             echo "  <label class=\"custom-control-label\" for=\"recordSwitch\">"
-                .get_string('streamingandrecording', 'jitsi')."</label>";
+                .addslashes(get_string('streamingandrecording', 'jitsi'))."</label>";
             echo "</div>";
             echo "</div>";
         }
     }
+
     echo "</div>";
     echo "</div>";
 
@@ -389,9 +396,57 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     echo "<hr>";
 
     echo "<script>\n";
+    echo "if (document.getElementById(\"recordSwitch\") != null) {\n";
+    echo "  document.getElementById(\"recordSwitch\").disabled = true;\n";
+    echo "  setTimeout(function() { document.getElementById(\"recordSwitch\").disabled = false; }, 5000);\n";
+    echo "}\n";
+
     echo "const domain = \"".$CFG->jitsi_domain."\";\n";
     echo "const options = {\n";
     echo "configOverwrite: {\n";
+    echo "defaultLanguage: '".current_language()."',\n";
+    echo "disableInviteFunctions: true,\n";
+    echo "recordingService: {\n";
+    if ($CFG->jitsi_livebutton == 1) {
+        echo "enabled: true,\n";
+    } else {
+        echo "enabled: false,\n";
+    }
+    echo "},\n";
+    echo "remoteVideoMenu: {\n";
+    echo "disableGrantModerator: true, \n";
+    echo "},\n";
+
+    echo "buttonsWithNotifyClick: [
+           {
+                key: 'camera',
+                preventExecution: false
+           },
+           {
+                key: 'desktop',
+                preventExecution: false
+           },
+           {
+                key: 'tileview',
+                preventExecution: false
+           },
+           {
+                key: 'chat',
+                preventExecution: false
+           },
+           {
+                key: 'chat',
+                preventExecution: false
+           },
+           {
+                key: 'microphone',
+                preventExecution: false
+           },
+           {
+                key: '__end',
+                preventExecution: true
+           }
+    ],\n";
 
     echo "disableDeepLinking: true,\n";
 
@@ -437,7 +492,7 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
             'sub' => $appid8x8,
             'context' => [
                 'user' => [
-                    'moderator' => $teacher,
+                    'moderator' => has_capability('mod/jitsi:moderation', $PAGE->context),
                     'email' => $mail,
                     'name' => $nombre,
                     'avatar' => $avatar,
@@ -478,7 +533,7 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
             "sub" => $CFG->jitsi_domain,
             "room" => urlencode($sessionnorm),
             "exp" => time() + 24 * 3600,
-            "moderator" => $teacher
+            "moderator" => has_capability('mod/jitsi:moderation', $PAGE->context)
         ], JSON_UNESCAPED_SLASHES);
         echo "roomName: \"".urlencode($sessionnorm)."\",\n";
         $payloadencoded = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
@@ -517,8 +572,84 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     echo "api.executeCommand('avatarUrl', '".$avatar."');\n";
     echo "});\n";
 
+    $cm = get_coursemodule_from_id('jitsi', $cmid, 0, false, MUST_EXIST);
+    $event = \mod_jitsi\event\jitsi_session_enter::create(array(
+        'objectid' => $PAGE->cm->instance,
+        'context' => $PAGE->context,
+      ));
+    $event->add_record_snapshot('course', $PAGE->course);
+    $event->add_record_snapshot($PAGE->cm->modname, $jitsi);
+    $event->trigger();
+
+    echo "let intervalo = 60000;";
+    echo "setInterval(function(){myTimer(api)}, intervalo);\n";
+    echo "function myTimer(_api) {\n";
+    echo "      console.log(\"RUNNING\");";
+    echo "      require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+    echo "          var respuesta = ajax.call([{\n";
+    echo "              methodname: 'mod_jitsi_participating_session',\n";
+    echo "              args: {jitsi:'".$jitsi->id."', user:'".$USER->id."', cmid:'".$cm->id."'},\n";
+    echo "          }]);\n";
+    echo "      })\n";
+    echo "}\n";
+
+    echo "api.on('participantLeft', function () {\n";
+        echo "console.log('Participant left');\n";
+        echo "  const numberOfParticipants = api.getNumberOfParticipants();\n";
+        echo "  require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+        echo "      var respuesta = ajax.call([{\n";
+        echo "          methodname: 'mod_jitsi_update_participants',\n";
+        echo "          args: {jitsi:'".$jitsi->id."', numberofparticipants:api.getNumberOfParticipants()},\n";
+        echo "          fail: notification.exception\n";
+        echo "      }]);\n";
+        echo "   ;});";
+    echo "});\n";
+
+    echo "api.on('participantJoined', function () {\n";
+        echo " console.log('Participant joined');\n";
+        echo "  const numberOfParticipants = api.getNumberOfParticipants();\n";
+        echo "  require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+        echo "      var respuesta = ajax.call([{\n";
+        echo "          methodname: 'mod_jitsi_update_participants',\n";
+        echo "          args: {jitsi:'".$jitsi->id."', numberofparticipants:api.getNumberOfParticipants()},\n";
+        echo "          fail: notification.exception\n";
+        echo "      }]);\n";
+        echo "   ;});";
+    echo "});\n";
+
+    echo "api.on('videoConferenceJoined', function () {\n";
+        echo " console.log('Local Participant joined');\n";
+        echo "  const numberOfParticipants = api.getNumberOfParticipants();\n";
+        echo "  require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+        echo "      var respuesta = ajax.call([{\n";
+        echo "          methodname: 'mod_jitsi_update_participants',\n";
+        echo "          args: {jitsi:'".$jitsi->id."', numberofparticipants:api.getNumberOfParticipants()},\n";
+        echo "          fail: notification.exception\n";
+        echo "      }]);\n";
+        echo "   ;});";
+    echo "});\n";
+
+    echo "api.on('videoConferenceLeft', function () {\n";
+        echo " console.log('Local Participant left');\n";
+        echo "  const numberOfParticipants = api.getNumberOfParticipants();\n";
+        echo "  require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+        echo "      var respuesta = ajax.call([{\n";
+        echo "          methodname: 'mod_jitsi_update_participants',\n";
+        echo "          args: {jitsi:'".$jitsi->id."', numberofparticipants:api.getNumberOfParticipants()},\n";
+        echo "          fail: notification.exception\n";
+        echo "      }]);\n";
+        echo "   ;});";
+    echo "});\n";
+
     if ($CFG->jitsi_finishandreturn == 1) {
         echo "api.on('readyToClose', () => {\n";
+            echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+                echo "       var respuesta = ajax.call([{\n";
+                echo "            methodname: 'mod_jitsi_press_button_end',\n";
+                echo "            args: {jitsi:'".$jitsi->id."', user:'".$USER->id."', cmid:'".$cmid."'},\n";
+                echo "            fail: notification.exception\n";
+                echo "       }]);\n";
+                echo "    ;});";
         echo "    api.dispose();\n";
         if ($universal == false && $user == null) {
             echo "    location.href=\"".$CFG->wwwroot."/mod/jitsi/view.php?id=".$cmid."\";";
@@ -529,7 +660,17 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
         }
         echo  "});\n";
     }
+    echo "setTimeout(function(){ document.getElementById(\"recordSwitch\").disabled = false }, 5000);\n";
     echo "function activaGrab(e){";
+    echo "      document.getElementById(\"recordSwitch\").disabled = true;\n";
+    echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+    echo "       var respuesta = ajax.call([{\n";
+    echo "            methodname: 'mod_jitsi_press_record_button',\n";
+    echo "            args: {jitsi:'".$jitsi->id."', user:'".$USER->id."', cmid:'".$cmid."'},\n";
+    echo "            fail: notification.exception\n";
+    echo "       }]);\n";
+    echo "    ;});";
+
     echo "    if (e.is(':checked')) {";
     echo "      console.log(\"Switch cambiado a activado\");";
     echo "      document.getElementById('state').innerHTML = ";
@@ -539,24 +680,25 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     echo "      console.log(\"Switch cambiado a desactivado\");";
     echo "      document.getElementById('state').innerHTML = '';";
     echo "      stopStream();";
+
     echo "    }";
     echo "}";
 
     if ($CFG->jitsi_password != null) {
-        echo "api.addEventListener('participantRoleChanged', function(event) {";
-        echo "    if (event.role === \"moderator\") {";
-        echo "        api.executeCommand('password', '".$CFG->jitsi_password."');";
-        echo "    }";
-        echo "});";
-        echo "api.on('passwordRequired', function ()";
-        echo "{";
-        echo "    api.executeCommand('password', '".$CFG->jitsi_password."');";
-        echo "});";
+        echo "api.addEventListener('participantRoleChanged', function(event) {\n";
+        echo "    if (event.role === \"moderator\") {\n";
+        echo "        api.executeCommand('password', '".$CFG->jitsi_password."');\n";
+        echo "    }\n";
+        echo "});\n";
+        echo "api.on('passwordRequired', function () {\n";
+        echo "    api.executeCommand('password', '".$CFG->jitsi_password."');\n";
+        echo "});\n";
     }
 
     if ($user == null) {
         echo "api.addEventListener('recordingStatusChanged', function(event) {\n";
-        echo "    if (event['on']){\n";
+            echo " \"la respuesta: \"+console.log(event);\n";
+        echo "    if (event['on'] && event['mode'] == 'stream'){\n";
         echo "      document.getElementById(\"recordSwitch\").checked = true;\n";
         echo "      document.getElementById('state').innerHTML = ";
         echo "      '<div class=\"alert alert-primary\" role=\"alert\">";
@@ -568,12 +710,19 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
         echo "2 0 0 1 9.5 13H2a2 2 0 0 1-2-2V5zm11.5 5.175 3.5 1.556V4.269l-3.5 1.556v4.35zM2 4a1 1 0 0 ";
         echo "0-1 1v6a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H2z\"/>";
         echo "</svg>";
-        echo " ".get_string('sessionisbeingrecorded', 'jitsi');
+        echo " ".addslashes(get_string('sessionisbeingrecorded', 'jitsi'));
         echo "</div>';";
-        echo "    } else if (!event['on']){\n";
+
+        echo "    } else if (event['on'] == false){\n";
+            echo "console.log(\"No esta grabando\");\n";
         echo "      document.getElementById(\"recordSwitch\").checked = false;\n";
         echo "      document.getElementById('state').innerHTML = '';";
+        if (has_capability('mod/jitsi:record', $PAGE->context) && $universal == false) {
+            echo "      setTimeout(function(){ document.getElementById(\"recordSwitch\").disabled = false }, 5000);\n";
+        }
+
         echo "    }\n";
+
         echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
         echo "        ajax.call([{\n";
         echo "            methodname: 'mod_jitsi_state_record',\n";
@@ -581,37 +730,139 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
         echo "            done: console.log(\"Cambio grabación\"),\n";
         echo "            fail: notification.exception\n";
         echo "        }]);\n";
+        if (has_capability('mod/jitsi:record', $PAGE->context) && $universal == false) {
+            echo "      setTimeout(function(){ document.getElementById(\"recordSwitch\").disabled = false }, 5000);\n";
+        }
+
         echo "        console.log(event['on']);\n";
         echo "    })\n";
         echo "});\n";
+        echo "var idsource = null;\n";
 
         echo "function stream(){\n";
-        echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
-        echo "       var respuesta = ajax.call([{\n";
-        echo "            methodname: 'mod_jitsi_create_stream',\n";
-        echo "            args: {session:'".$session."', jitsi:'".$jitsi->id."', userid: '".$USER->id."'},\n";
+            echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+            echo "       var respuesta = ajax.call([{\n";
+            echo "            methodname: 'mod_jitsi_create_stream',\n";
+            echo "            args: {session:'".$session."', jitsi:'".$jitsi->id."', userid: '".$USER->id."'},\n";
+            echo "       }]);\n";
+            echo "       respuesta[0].done(function(response) {\n";
+                echo "          if (response['stream'] == 'streaming'){\n";
+                echo "            alert(\"".get_string('streamingisstarting', 'jitsi')."\");";
+                echo "              console.log(\"".get_string('streamingisstarting', 'jitsi')."\");  ";
+                echo "          } else {\n";
+                    echo "          api.executeCommand('startRecording', {\n";
+                        echo "              mode: 'stream',\n";
+                        echo "              youtubeStreamKey: response['stream'] \n";
+                        echo "          });\n";
+                        echo "            console.log(response['stream']);";
+                        echo "            idsource = response['idsource'];";
+                        echo "            console.log(response['idsource']);";
+                        echo "            console.log(idsource);";
+                echo "          }\n";
 
-        echo "       }]);\n";
-        echo "       respuesta[0].done(function(response) {\n";
-        echo "          api.executeCommand('startRecording', {\n";
-        echo "              mode: 'stream',\n";
-        echo "              youtubeStreamKey: response \n";
-        echo "          })\n";
-        echo "            console.log(response);";
-        echo ";})";
-        echo  ".fail(function(ex) {";
-        echo "    console.log(ex);";
-        echo "      document.getElementById('state').innerHTML = ";
+                echo ";})";
 
-        echo "    '<div class=\"alert alert-light\" role=\"alert\">"
-            .get_string('accountinsufficientprivileges', 'jitsi')."</div>';";
-        echo "      document.getElementById(\"recordSwitch\").checked = false;\n";
-        echo "  });";
-        echo "    })\n";
-        echo "}\n";
+                echo  ".fail(function(ex) {";
+                echo "    console.log(ex);";
+
+                echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+                    echo "        ajax.call([{\n";
+                    echo "            methodname: 'mod_jitsi_send_error',\n";
+                    echo "            args: {jitsi:'".$jitsi->id."', user: '".$USER->id."',
+                         error: ex['backtrace'], cmid:".$cmid."},\n";
+                    echo "            done: console.log(\"MAIL ENVIADO!\"),\n";
+                    echo "            fail: notification.exception\n";
+                    echo "        }]);\n";
+                echo "    })\n";
+
+                echo "      document.getElementById('state').innerHTML = ";
+                echo "    '<div class=\"alert alert-light\" role=\"alert\">"
+                    .get_string('accountinsufficientprivileges', 'jitsi')."</div>';";
+                echo "      document.getElementById(\"recordSwitch\").checked = false;\n";
+                echo "      document.getElementById(\"recordSwitch\").disabled = false;\n";
+                echo "  });";
+
+            echo "    })\n";
+            echo "}\n";
+
+            // Registro de los diferentes botones.
+            echo "api.addEventListener('toolbarButtonClicked', function(event) {\n";
+            echo "if (event.key == 'camera'){\n";
+                echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+                    echo "       var respuesta = ajax.call([{\n";
+                    echo "            methodname: 'mod_jitsi_press_button_cam',\n";
+                    echo "            args: {jitsi:'".$jitsi->id."', user:'".$USER->id."', cmid:'".$cmid."'},\n";
+                    echo "            fail: notification.exception\n";
+                    echo "       }]);\n";
+                    echo "    ;});";
+            echo "}\n";
+
+            echo "if (event.key == 'desktop'){\n";
+                echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+                    echo "       var respuesta = ajax.call([{\n";
+                    echo "            methodname: 'mod_jitsi_press_button_desktop',\n";
+                    echo "            args: {jitsi:'".$jitsi->id."', user:'".$USER->id."', cmid:'".$cmid."'},\n";
+                    echo "            fail: notification.exception\n";
+                    echo "       }]);\n";
+                    echo "    ;});";
+            echo "}\n";
+
+            echo "if (event.key == '__end'){\n";
+                echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+                    echo "       var respuesta = ajax.call([{\n";
+                    echo "            methodname: 'mod_jitsi_press_button_end',\n";
+                    echo "            args: {jitsi:'".$jitsi->id."', user:'".$USER->id."', cmid:'".$cmid."'},\n";
+                    echo "            fail: notification.exception\n";
+                    echo "       }]);\n";
+                    echo "    ;});";
+            echo "}\n";
+
+            echo "if (event.key == 'microphone'){\n";
+                echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+                    echo "       var respuesta = ajax.call([{\n";
+                    echo "            methodname: 'mod_jitsi_press_button_microphone',\n";
+                    echo "            args: {jitsi:'".$jitsi->id."', user:'".$USER->id."', cmid:'".$cmid."'},\n";
+                    echo "            fail: notification.exception\n";
+                    echo "       }]);\n";
+                    echo "    ;});";
+            echo "}\n";
+
+            // Fin registro de los diferentes botones.
+
+            echo "    console.log(event['key']);\n";
+            echo "});\n";
+
+            echo "api.addEventListener('recordingStatusChanged', function(event) {\n";
+            echo "    if (event['error']){\n";
+            echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+                echo "        ajax.call([{\n";
+                echo "            methodname: 'mod_jitsi_delete_record_youtube',\n";
+                echo "            args: {idsource: idsource},\n";
+                echo "            done: console.log(\"BORRADO VIDEO POR ERROR EN JITSI!\"),\n";
+                echo "            fail: notification.exception\n";
+                echo "        }]);\n";
+                echo "    })\n";
+            echo "       console.log('ERROR DE JITSI');\n";
+            echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+                echo "        ajax.call([{\n";
+                echo "            methodname: 'mod_jitsi_send_error',\n";
+                echo "            args: {jitsi:'".$jitsi->id."', user: '".$USER->id.
+                    "', error: 'Error de servidor jitsi: ' + event['error'], cmid:".$cmid."},\n";
+                echo "            done: console.log(\"MAIL ENVIADO!\"),\n";
+                echo "            fail: notification.exception\n";
+                echo "        }]);\n";
+            echo "    })\n";
+            echo "    }";
+            echo "});\n";
 
         echo "function stopStream(){\n";
         echo "api.executeCommand('stopRecording', 'stream');\n";
+        echo "    require(['jquery', 'core/ajax', 'core/notification'], function($, ajax, notification) {\n";
+            echo "        ajax.call([{\n";
+            echo "            methodname: 'mod_jitsi_stop_stream',\n";
+            echo "            args: {jitsi:'".$jitsi->id."'},\n";
+            echo "        }]);\n";
+        echo "    })\n";
         echo "}\n";
 
         echo "function sendlink(){\n";
@@ -959,6 +1210,13 @@ function jitsi_get_coursemodule_info($coursemodule) {
         $result->customdata['customcompletionrules']['completionminutes'] = $jitsi->completionminutes;
     }
 
+    if ($jitsi->timeopen) {
+        $result->customdata['timeopen'] = $jitsi->timeopen;
+    }
+    if ($jitsi->timeclose) {
+        $result->customdata['timeclose'] = $jitsi->timeclose;
+    }
+
     return $result;
 }
 
@@ -1078,6 +1336,9 @@ function doembedable($idvideo) {
             if ($videostatus['embeddable'] != true) {
                 $videostatus['embeddable'] = 'true';
                 $updateresponse = $youtube->videos->update("status", $video);
+            } else {
+                $source->embed = 1;
+                $DB->update_record('jitsi_source_record', $source);
             }
         }
     } catch (Google_Service_Exception $e) {

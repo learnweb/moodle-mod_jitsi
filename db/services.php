@@ -48,6 +48,61 @@ $functions = array(
                 'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'],
         ),
 
+        'mod_jitsi_press_record_button' => array(
+                'classname'   => 'mod_jitsi_external',
+                'methodname'  => 'press_record_button',
+                'classpath'   => 'mod/jitsi/classes/external.php',
+                'description' => 'User press record button',
+                'type'        => 'write',
+                'ajax'        => true,
+                'loginrequired' => false,
+                'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'],
+        ),
+
+        'mod_jitsi_press_button_cam' => array(
+                'classname'   => 'mod_jitsi_external',
+                'methodname'  => 'press_button_cam',
+                'classpath'   => 'mod/jitsi/classes/external.php',
+                'description' => 'User press a camera button',
+                'type'        => 'write',
+                'ajax'        => true,
+                'loginrequired' => false,
+                'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'],
+        ),
+
+        'mod_jitsi_press_button_desktop' => array(
+                'classname'   => 'mod_jitsi_external',
+                'methodname'  => 'press_button_desktop',
+                'classpath'   => 'mod/jitsi/classes/external.php',
+                'description' => 'User press a desktop button',
+                'type'        => 'write',
+                'ajax'        => true,
+                'loginrequired' => false,
+                'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'],
+        ),
+
+        'mod_jitsi_press_button_end' => array(
+                'classname'   => 'mod_jitsi_external',
+                'methodname'  => 'press_button_end',
+                'classpath'   => 'mod/jitsi/classes/external.php',
+                'description' => 'User press a end button',
+                'type'        => 'write',
+                'ajax'        => true,
+                'loginrequired' => false,
+                'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'],
+        ),
+
+        'mod_jitsi_press_button_microphone' => array(
+                'classname'   => 'mod_jitsi_external',
+                'methodname'  => 'press_button_microphone',
+                'classpath'   => 'mod/jitsi/classes/external.php',
+                'description' => 'User press a microphone button',
+                'type'        => 'write',
+                'ajax'        => true,
+                'loginrequired' => false,
+                'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'],
+        ),
+
         'mod_jitsi_create_stream' => array(
                 'classname'   => 'mod_jitsi_external',
                 'methodname'  => 'create_stream',
@@ -65,6 +120,46 @@ $functions = array(
                 'description'   => 'Trigger the course module viewed event.',
                 'type'          => 'write',
                 'capabilities'  => 'mod/jitsi:view',
+                'services'      => array(MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'),
+        ),
+
+        'mod_jitsi_delete_record_youtube' => array(
+                'classname'     => 'mod_jitsi_external',
+                'methodname'    => 'delete_record_youtube',
+                'description'   => 'Delete video from youtube when problem',
+                'type'          => 'read',
+                'ajax'          => true,
+                'loginrequired' => false,
+                'services'      => array(MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'),
+        ),
+
+        'mod_jitsi_send_error' => array(
+                'classname'     => 'mod_jitsi_external',
+                'methodname'    => 'send_error',
+                'description'   => 'Send error to admin',
+                'type'          => 'read',
+                'ajax'          => true,
+                'loginrequired' => false,
+                'services'      => array(MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'),
+        ),
+
+        'mod_jitsi_stop_stream' => array(
+                'classname'     => 'mod_jitsi_external',
+                'methodname'    => 'stop_stream',
+                'description'   => 'Stop stream',
+                'type'          => 'write',
+                'ajax'          => true,
+                'loginrequired' => false,
+                'services'      => array(MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'),
+        ),
+
+        'mod_jitsi_update_participants' => array(
+                'classname'     => 'mod_jitsi_external',
+                'methodname'    => 'update_participants',
+                'description'   => 'Update Participatns',
+                'type'          => 'write',
+                'ajax'          => true,
+                'loginrequired' => false,
                 'services'      => array(MOODLE_OFFICIAL_MOBILE_SERVICE, 'local_mobile'),
         ),
 );

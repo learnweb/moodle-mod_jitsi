@@ -418,6 +418,64 @@ function xmldb_jitsi_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2022070400, 'jitsi');
     }
 
+    if ($oldversion < 2022093000) {
+
+        // Changing type of field name on table jitsi_record to text.
+        $table = new xmldb_table('jitsi_source_record');
+        $field = new xmldb_field('embed', XMLDB_TYPE_INTEGER, '1', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0');
+        // Launch change of type for field name.
+        $dbman->add_field($table, $field);
+
+        // Jitsi savepoint reached.
+        upgrade_mod_savepoint(true, 2022093000, 'jitsi');
+    }
+
+    if ($oldversion < 2022120900) {
+
+        // Define field status to be added to jitsi.
+        $table = new xmldb_table('jitsi');
+        $field = new xmldb_field('status', XMLDB_TYPE_CHAR, '50', null, null, null, null, 'completionminutes');
+
+        // Conditionally launch add field status.
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Jitsi savepoint reached.
+        upgrade_mod_savepoint(true, 2022120900, 'jitsi');
+    }
+
+    if ($oldversion < 2023011000) {
+
+        // Define field status to be added to jitsi.
+        $table = new xmldb_table('jitsi');
+        $field = new xmldb_field('numberofparticipants', XMLDB_TYPE_INTEGER, '3', XMLDB_UNSIGNED
+            , XMLDB_NOTNULL, null, '0', 'status');
+
+        // Conditionally launch add field status.
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Jitsi savepoint reached.
+        upgrade_mod_savepoint(true, 2023011000, 'jitsi');
+    }
+
+    if ($oldversion < 2023012601) {
+
+        // Define field status to be dropped from jitsi.
+        $table = new xmldb_table('jitsi');
+        $field = new xmldb_field('status');
+
+        // Conditionally launch drop field status.
+        if ($dbman->field_exists($table, $field)) {
+            $dbman->drop_field($table, $field);
+        }
+
+        // Jitsi savepoint reached.
+        upgrade_mod_savepoint(true, 2023012601, 'jitsi');
+    }
+
     /*
      * And that's all. Please, examine and understand the 3 example blocks above. Also
      * it's interesting to look how other modules are using this script. Remember that
