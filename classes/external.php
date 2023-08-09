@@ -118,8 +118,56 @@ class mod_jitsi_external extends external_api {
      */
     public static function stop_stream_parameters() {
         return new external_function_parameters(
-            array('jitsi' => new external_value(PARAM_INT, 'Jitsi session id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED))
+            array('jitsi' => new external_value(PARAM_TEXT, 'Jitsi session id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED),
+                  'userid' => new external_value(PARAM_INT, 'User id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED))
         );
+    }
+
+    /**
+     * Returns description of method parameters
+     *
+     * @return external_function_parameters
+     */
+    public static function stop_stream_byerror_parameters() {
+        return new external_function_parameters(
+            array('jitsi' => new external_value(PARAM_INT, 'Jitsi session id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED),
+                  'userid' => new external_value(PARAM_INT, 'User id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED))
+        );
+    }
+
+    /**
+     * Returns description of method parameters
+     *
+     * @return external_function_parameters
+     */
+    public static function stop_stream_noauthor_parameters() {
+        return new external_function_parameters(
+            array('jitsi' => new external_value(PARAM_INT, 'Jitsi session id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED),
+                  'userid' => new external_value(PARAM_INT, 'User id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED))
+        );
+    }
+
+    /**
+     * Returns description of method parameters
+     *
+     * @return external_function_parameters
+     */
+    public static function getminutesfromlastconexion_parameters() {
+        return new external_function_parameters(
+            array('cmid' => new external_value(PARAM_INT, 'Cm id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED),
+                  'user' => new external_value(PARAM_INT, 'User id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED))
+        );
+    }
+
+    /**
+     * Returns description of method result value
+     *
+     * @return external_description
+     * @param int $cmid Course module id
+     * @param int $user User id
+     */
+    public static function getminutesfromlastconexion($cmid, $user) {
+        return getminutesfromlastconexion($cmid, $user);
     }
 
     /**
@@ -129,95 +177,11 @@ class mod_jitsi_external extends external_api {
      * @return external_function_parameters
      */
     public static function delete_record_youtube($idsource) {
-        global $CFG, $DB, $PAGE;
-        if (!file_exists(__DIR__ . '/../api/vendor/autoload.php')) {
-            throw new \Exception('Api client not found on '.$CFG->wwwroot.'/mod/jitsi/api/vendor/autoload.php');
-        }
-
-        require_once(__DIR__ . '/../api/vendor/autoload.php');
-
-        $client = new Google_Client();
-
-        $client->setClientId($CFG->jitsi_oauth_id);
-        $client->setClientSecret($CFG->jitsi_oauth_secret);
-
-        $tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
-        $source = $DB->get_record('jitsi_source_record', array('id' => $idsource));
-        $account = $DB->get_record('jitsi_record_account', array('id' => $source->account));
-
-        $_SESSION[$tokensessionkey] = $account->clientaccesstoken;
-        $client->setAccessToken($_SESSION[$tokensessionkey]);
-        $t = time();
-        $timediff = $t - $account->tokencreated;
-        if ($timediff > 3599) {
-            $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($account->clientrefreshtoken);
-            try {
-                $account->clientaccesstoken = $newaccesstoken["access_token"];
-                $newrefreshaccesstoken = $client->getRefreshToken();
-                $newrefreshaccesstoken = $client->getRefreshToken();
-                $account->clientrefreshtoken = $newrefreshaccesstoken;
-                $account->tokencreated = time();
-            } catch (Google_Service_Exception $e) {
-                if ($account->inuse == 1) {
-                    $account->inuse = 0;
-                }
-                $account->clientaccesstoken = null;
-                $account->clientrefreshtoken = null;
-                $account->tokencreated = 0;
-                $DB->update_record('jitsi_record_account', $account);
-                $client->revokeToken();
-                return false;
-            } catch (Google_Exception $e) {
-                if ($account->inuse == 1) {
-                    $account->inuse = 0;
-                }
-                $account->clientaccesstoken = null;
-                $account->clientrefreshtoken = null;
-                $account->tokencreated = 0;
-                $DB->update_record('jitsi_record_account', $account);
-                $client->revokeToken();
-                return false;
-            }
-        }
-        $youtube = new Google_Service_YouTube($client);
-        try {
-            $listresponse = $youtube->videos->listVideos("snippet", array('id' => $source->link));
-        } catch (Google_Service_Exception $e) {
-            if ($account->inuse == 1) {
-                $account->inuse = 0;
-            }
-            $account->clientaccesstoken = null;
-            $account->clientrefreshtoken = null;
-            $account->tokencreated = 0;
-            $DB->update_record('jitsi_record_account', $account);
-            $client->revokeToken();
-            return false;
-            throw new \Exception("exception".$e->getMessage());
-        } catch (Google_Exception $e) {
-            if ($account->inuse == 1) {
-                $account->inuse = 0;
-            }
-            $account->clientaccesstoken = null;
-            $account->clientrefreshtoken = null;
-            $account->tokencreated = 0;
-            $DB->update_record('jitsi_record_account', $account);
-            $client->revokeToken();
-            return false;
-            throw new \Exception("exception".$e->getMessage());
-        }
-        if ($listresponse['items'] != []) {
-            if ($client->getAccessToken($idsource)) {
-                try {
-                    $youtube->videos->delete($source->link);
-                    delete_jitsi_record($idsource);
-                } catch (Google_Service_Exception $e) {
-                    throw new \Exception("exception".$e->getMessage());
-                } catch (Google_Exception $e) {
-                    throw new \Exception("exception".$e->getMessage());
-                }
-            }
-        }
-        return true;
+        global $DB;
+        $record = $DB->get_record('jitsi_record', array('source' => $idsource));
+        $record->deleted = 1;
+        $DB->update_record('jitsi_record', $record);
+        return deleterecordyoutube($idsource);
     }
 
     /**
@@ -334,6 +298,7 @@ class mod_jitsi_external extends external_api {
      */
     public static function send_error($jitsi, $user, $error, $cmid) {
         global $PAGE, $DB, $CFG;
+
         $PAGE->set_context(context_module::instance($cmid));
         $admins = get_admins();
 
@@ -352,6 +317,16 @@ class mod_jitsi_external extends external_api {
             email_to_user($admin, $admin, "ERROR JITSI! el usuario: "
                 .$user->username." ha tenido un error en el jitsi: ".$jitsi, $mensaje);
         }
+
+        $cm = get_coursemodule_from_id('jitsi', $cmid, 0, false, MUST_EXIST);
+        $event = \mod_jitsi\event\jitsi_error::create(array(
+            'objectid' => $PAGE->cm->instance,
+            'context' => $PAGE->context,
+            'other' => array('error' => $error, 'account' => '-')
+        ));
+        $event->add_record_snapshot('course', $PAGE->course);
+        $event->add_record_snapshot('jitsi', $jitsi);
+        $event->trigger();
     }
 
     /**
@@ -397,6 +372,19 @@ class mod_jitsi_external extends external_api {
     /**
      * Returns description of method parameters
      *
+     * @return external_function_parameters
+     */
+    public static function log_error_parameters() {
+        return new external_function_parameters(
+            array('jitsi' => new external_value(PARAM_INT, 'Jitsi session id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED),
+                    'user' => new external_value(PARAM_INT, 'User id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED),
+                    'cmid' => new external_value(PARAM_INT, 'Course Module id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED))
+        );
+    }
+
+    /**
+     * Returns description of method parameters
+     *
      * @param int $jitsi Jitsi session id
      * @param int $user User id
      * @param int $cmid Course Module id
@@ -414,11 +402,38 @@ class mod_jitsi_external extends external_api {
     }
 
     /**
+     * Returns description of method parameters
+     *
+     * @param int $jitsi Jitsi session id
+     * @param int $user User id
+     * @param int $cmid Course Module id
+     */
+    public static function log_error($jitsi, $user, $cmid) {
+        global $DB;
+        $context = context_module::instance($cmid);
+        $event = \mod_jitsi\event\jitsi_error::create(array(
+            'objectid' => $jitsi,
+            'context' => $context,
+        ));
+        $event->add_record_snapshot('course', $jitsi->course);
+        $event->add_record_snapshot('jitsi', $jitsiob);
+        $event->trigger();
+    }
+
+    /**
      * Returns description of method result value
      * @return external_description
      */
     public static function press_button_microphone_returns() {
         return new external_value(PARAM_TEXT, 'Press microphone button');
+    }
+
+    /**
+     * Returns description of method result value
+     * @return external_description
+     */
+    public static function log_error_returns() {
+        return new external_value(PARAM_TEXT, 'Log error');
     }
 
     /**
@@ -443,7 +458,18 @@ class mod_jitsi_external extends external_api {
         return new external_function_parameters(
             array('jitsi' => new external_value(PARAM_INT, 'Jitsi session id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED),
                     'numberofparticipants' =>
-                        new external_value(PARAM_INT, 'Number of participants', VALUE_REQUIRED, '', NULL_NOT_ALLOWED), )
+                        new external_value(PARAM_INT, 'Number of participants', VALUE_REQUIRED, '', NULL_NOT_ALLOWED))
+        );
+    }
+
+    /**
+     * Returns description of method parameters
+     *
+     * @return external_function_parameters
+     */
+    public static function get_participants_parameters() {
+        return new external_function_parameters(
+            array('jitsi' => new external_value(PARAM_INT, 'Jitsi session id', VALUE_REQUIRED, '', NULL_NOT_ALLOWED))
         );
     }
 
@@ -603,16 +629,73 @@ class mod_jitsi_external extends external_api {
     /**
      * Stop stream with youtube
      * @param int $jitsi Jitsi session id
+     * @param int $userid User id
      * @return array result
      */
-    public static function stop_stream($jitsi) {
+    public static function stop_stream($jitsi, $userid) {
         global $CFG, $DB;
 
         $params = self::validate_parameters(self::stop_stream_parameters(),
-                array('jitsi' => $jitsi));
+                array('jitsi' => $jitsi, 'userid' => $userid));
         $jitsiob = $DB->get_record('jitsi', array('id' => $jitsi));
+        $sourcealmacenada = $DB->get_record('jitsi_source_record', array('id' => $jitsiob->sourcerecord));
+        $author = $DB->get_record('user', array('id' => $sourcealmacenada->userid));
+
+        if ($sourcealmacenada->userid != $userid && $jitsiob->sourcerecord != null) {
+            $result = array();
+            $result['error'] = 'errorauthor';
+            $result['user'] = $author->id;
+            $result['usercomplete'] = $author->firstname.' '.$author->lastname;
+            return $result;
+        }
+        $jitsiob->sourcerecord = null;
         $DB->update_record('jitsi', $jitsiob);
-        return 'stop: '.$jitsiob->id;
+        $result = array();
+
+        $result['error'] = '';
+        $result['user'] = $author->id;
+        $result['usercomplete'] = $author->firstname.' '.$author->lastname;
+        return $result;
+    }
+
+    /**
+     * Stop stream with youtube by error
+     * @param int $jitsi Jitsi session id
+     * @param int $userid User id
+     * @return array result
+     */
+    public static function stop_stream_byerror($jitsi, $userid) {
+        global $CFG, $DB;
+
+        $params = self::validate_parameters(self::stop_stream_byerror_parameters(),
+                array('jitsi' => $jitsi, 'userid' => $userid));
+        $jitsiob = $DB->get_record('jitsi', array('id' => $jitsi));
+        if ($userid != $jitsiob->sourcerecord) {
+            $jitsiob->sourcerecord = null;
+            $DB->update_record('jitsi', $jitsiob);
+            return 'authordeleted';
+        }
+        return 'authornotdeleted';
+    }
+
+    /**
+     * Stop stream with youtube by error
+     * @param int $jitsi Jitsi session id
+     * @param int $userid User id
+     * @return array result
+     */
+    public static function stop_stream_noauthor($jitsi, $userid) {
+        global $CFG, $DB;
+
+        $params = self::validate_parameters(self::stop_stream_byerror_parameters(),
+                array('jitsi' => $jitsi, 'userid' => $userid));
+        $jitsiob = $DB->get_record('jitsi', array('id' => $jitsi));
+        if ($userid != $jitsiob->sourcerecord) {
+            $jitsiob->sourcerecord = null;
+            $DB->update_record('jitsi', $jitsiob);
+            return 'authordeleted';
+        }
+        return 'authornotdeleted';
     }
 
     /**
@@ -627,97 +710,34 @@ class mod_jitsi_external extends external_api {
 
         $params = self::validate_parameters(self::create_stream_parameters(),
                 array('session' => $session, 'jitsi' => $jitsi, 'userid' => $userid));
+
+        $author = $DB->get_record('user', array('id' => $userid));
         $jitsiob = $DB->get_record('jitsi', array('id' => $jitsi));
-        $DB->update_record('jitsi', $jitsiob);
-
-        if (!file_exists(__DIR__ . '/../api/vendor/autoload.php')) {
-            throw new \Exception('Api client not found on '.$CFG->wwwroot.'/mod/jitsi/api/vendor/autoload.php');
-        }
-
-        require_once(__DIR__ . '/../api/vendor/autoload.php');
-
-        $client = new Google_Client();
-        $client->setClientId($CFG->jitsi_oauth_id);
-        $client->setClientSecret($CFG->jitsi_oauth_secret);
-
-        $tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
-
-        $account = $DB->get_record('jitsi_record_account', array('inuse' => 1));
-
-        $_SESSION[$tokensessionkey] = $account->clientaccesstoken;
-
-        $client->setAccessToken($_SESSION[$tokensessionkey]);
-
-        $t = time();
-        $timediff = $t - $token->tokencreated;
-
-        if ($timediff > 3599) {
-            $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($account->clientrefreshtoken);
-
-            $account->clientaccesstoken = $newaccesstoken["access_token"];
-            $newrefreshaccesstoken = $client->getRefreshToken();
-            $account->clientrefreshtoken = $newrefreshaccesstoken;
-
-            $account->tokencreated = $t;
-            $DB->update_record('jitsi_record_account', $account);
-        }
-        $youtube = new Google_Service_YouTube($client);
-
-        if ($client->getAccessToken()) {
-            try {
-                $broadcastsnippet = new Google_Service_YouTube_LiveBroadcastSnippet();
-                $testdate = time();
-
-                $broadcastsnippet->setTitle("Record ".date('Y-m-d\T H:i A', $testdate));
-                $broadcastsnippet->setScheduledStartTime(date('Y-m-d\TH:i:s', $testdate));
-
-                $status = new Google_Service_YouTube_LiveBroadcastStatus();
-                $status->setPrivacyStatus('unlisted');
-                $status->setSelfDeclaredMadeForKids('false');
-                $contentdetails = new Google_Service_YouTube_LiveBroadcastContentDetails();
-                $contentdetails->setEnableAutoStart(true);
-                $contentdetails->setEnableAutoStop(true);
-
-                $broadcastinsert = new Google_Service_YouTube_LiveBroadcast();
-                $broadcastinsert->setSnippet($broadcastsnippet);
-                $broadcastinsert->setStatus($status);
-                $broadcastinsert->setKind('youtube#liveBroadcast');
-                $broadcastinsert->setContentDetails($contentdetails);
-                sleep(rand(1, 2));
-                $broadcastsresponse = $youtube->liveBroadcasts->insert('snippet,status,contentDetails',
-                    $broadcastinsert, array());
-
-                $streamsnippet = new Google_Service_YouTube_LiveStreamSnippet();
-                $streamsnippet->setTitle("Record ".date('l jS \of F', $testdate));
-
-                $cdn = new Google_Service_YouTube_CdnSettings();
-                $cdn->setIngestionType('rtmp');
-                $cdn->setResolution("variable");
-                $cdn->setFrameRate("variable");
-
-                $streaminsert = new Google_Service_YouTube_LiveStream();
-                $streaminsert->setSnippet($streamsnippet);
-                $streaminsert->setCdn($cdn);
-                $streaminsert->setKind('youtube#liveStream');
-                sleep(rand(1, 2));
-                $streamsresponse = $youtube->liveStreams->insert('snippet,cdn', $streaminsert, array());
-                sleep(rand(1, 2));
-                $bindbroadcastresponse = $youtube->liveBroadcasts->bind($broadcastsresponse['id'], 'id,contentDetails',
-                    array('streamId' => $streamsresponse['id'], ));
-            } catch (Google_Service_Exception $e) {
-                throw new \Exception("exception".$session.'-'.$e->getMessage());
-            } catch (Google_Exception $e) {
-                throw new \Exception("exception".$session.'-'.$e->getMessage());
+        if ($jitsiob->sourcerecord != null) {
+            $sourcealmacenada = $DB->get_record('jitsi_source_record', array('id' => $jitsiob->sourcerecord));
+            if ($sourcealmacenada->userid != $userid) {
+                $result = array();
+                $result['stream'] = 'nodata';
+                $result['idsource'] = 0;
+                $result['error'] = 'errorauthor';
+                $result['user'] = $sourcealmacenada->userid;
+                $authoralmacenada = $DB->get_record('user', array('id' => $sourcealmacenada->userid));
+                $result['usercomplete'] = $authoralmacenada->firstname.' '.$authoralmacenada->lastname;
+                $result['errorinfo'] = '';
+                $result['link'] = '';
+                return $result;
             }
         }
 
-        $account = $DB->get_record('jitsi_record_account', array('inuse' => 1));
+        $client = getclientgoogleapi();
+        $youtube = new Google_Service_YouTube($client);
 
+        $account = $DB->get_record('jitsi_record_account', array('inuse' => 1));
         $source = new stdClass();
-        $source->link = $broadcastsresponse['id'];
         $source->account = $account->id;
         $source->timecreated = time();
         $source->userid = $userid;
+        $source->link = $broadcastsresponse['id'];
 
         $record = new stdClass();
         $record->jitsi = $jitsi;
@@ -727,17 +747,97 @@ class mod_jitsi_external extends external_api {
         $record->name = get_string('recordtitle', 'jitsi').' '.mb_substr($jitsiob->name, 0, 30);
 
         $DB->insert_record('jitsi_record', $record);
+        $jitsiob = $DB->get_record('jitsi', array('id' => $jitsi));
+        $jitsiob->sourcerecord = $record->source;
+        $DB->update_record('jitsi', $jitsiob);
+
+        try {
+            $broadcastsnippet = new Google_Service_YouTube_LiveBroadcastSnippet();
+            $testdate = time();
+
+            $broadcastsnippet->setTitle("Record ".date('Y-m-d\T H:i A', $testdate));
+            $broadcastsnippet->setScheduledStartTime(date('Y-m-d\TH:i:s', $testdate));
+
+            $status = new Google_Service_YouTube_LiveBroadcastStatus();
+            $status->setPrivacyStatus('unlisted');
+            $status->setSelfDeclaredMadeForKids('true');
+            $contentdetails = new Google_Service_YouTube_LiveBroadcastContentDetails();
+            $contentdetails->setEnableAutoStart(true);
+            $contentdetails->setEnableAutoStop(true);
+
+            $broadcastinsert = new Google_Service_YouTube_LiveBroadcast();
+            $broadcastinsert->setSnippet($broadcastsnippet);
+            $broadcastinsert->setStatus($status);
+            $broadcastinsert->setKind('youtube#liveBroadcast');
+            $broadcastinsert->setContentDetails($contentdetails);
+            sleep(rand(1, 2));
+            $broadcastsresponse = $youtube->liveBroadcasts->insert('snippet,status,contentDetails',
+                $broadcastinsert, array());
+
+            $streamsnippet = new Google_Service_YouTube_LiveStreamSnippet();
+            $streamsnippet->setTitle("Record ".date('l jS \of F', $testdate));
+
+            $cdn = new Google_Service_YouTube_CdnSettings();
+            $cdn->setIngestionType('rtmp');
+            $cdn->setResolution("variable");
+            $cdn->setFrameRate("variable");
+
+            $streaminsert = new Google_Service_YouTube_LiveStream();
+            $streaminsert->setSnippet($streamsnippet);
+            $streaminsert->setCdn($cdn);
+            $streaminsert->setKind('youtube#liveStream');
+            sleep(rand(1, 2));
+            $streamsresponse = $youtube->liveStreams->insert('snippet,cdn', $streaminsert, array());
+            sleep(rand(1, 2));
+            $bindbroadcastresponse = $youtube->liveBroadcasts->bind($broadcastsresponse['id'], 'id,contentDetails',
+                array('streamId' => $streamsresponse['id'], ));
+        } catch (Google_Service_Exception $e) {
+            $result = array();
+            $result['stream'] = $streamsresponse['cdn']['ingestionInfo']['streamName'];
+            $result['idsource'] = $record->source;
+            $result['error'] = 'erroryoutube';
+            $result['user'] = $jitsiob->sourcerecord;
+            $result['usercomplete'] = $author->firstname.' '.$author->lastname;
+            $result['errorinfo'] = $e->getMessage();
+            $result['link'] = '';
+            senderror($jitsi, $userid, 'ERROR DE YOUTUBE: '.$e->getMessage(), $source);
+            changeaccount();
+            return $result;
+        } catch (Google_Exception $e) {
+            $result = array();
+            $result['stream'] = $streamsresponse['cdn']['ingestionInfo']['streamName'];
+            $result['idsource'] = $record->source;
+            $result['error'] = 'erroryoutube';
+            $result['user'] = $jitsiob->sourcerecord;
+            $result['usercomplete'] = $author->firstname.' '.$author->lastname;
+            $result['errorinfo'] = $e->getMessage();
+            $result['link'] = '';
+            senderror($jitsi, $userid, 'ERROR DE YOUTUBE: '.$e->getMessage(), $source);
+            changeaccount();
+            return $result;
+        }
+
+        $source = $DB->get_record('jitsi_source_record', array('id' => $record->source));
+        $source->link = $broadcastsresponse['id'];
+        $source->maxparticipants = $jitsiob->numberofparticipants;
+        $DB->update_record('jitsi_source_record', $source);
 
         $result = array();
         $result['stream'] = $streamsresponse['cdn']['ingestionInfo']['streamName'];
         $result['idsource'] = $record->source;
-
+        $result['error'] = '';
+        $result['user'] = $author->id;
+        $result['usercomplete'] = $author->firstname.' '.$author->lastname;
+        $result['errorinfo'] = '';
+        $result['link'] = $broadcastsresponse['id'];
+        changeaccount();
         return $result;
     }
 
     /**
      * Update Number of Participants
      * @param int $jitsi Jitsi session id
+     * @param int $numberofparticipants Number of participants
      * @return array result
      */
     public static function update_participants($jitsi, $numberofparticipants) {
@@ -750,8 +850,31 @@ class mod_jitsi_external extends external_api {
             if ($numberofparticipants != $jitsiob->numberofparticipants) {
                 $jitsiob->numberofparticipants = $numberofparticipants;
                 $DB->update_record('jitsi', $jitsiob);
+                if ($jitsiob->sourcerecord != null) {
+                    $source = $DB->get_record('jitsi_source_record', array('id' => $jitsiob->sourcerecord));
+                    if ($source->maxparticipants < $numberofparticipants) {
+                        $source->maxparticipants = $numberofparticipants;
+                        $DB->update_record('jitsi_source_record', $source);
+                    }
+                }
             }
         }
+        return $jitsiob->numberofparticipants;
+    }
+
+    /**
+     * Get Number of Participants
+     * @param int $jitsi Jitsi session id
+     * @return array result
+     */
+    public static function get_participants($jitsi) {
+        global $CFG, $DB;
+
+        $params = self::validate_parameters(self::update_participants_parameters(),
+                array('jitsi' => $jitsi));
+        $jitsiob = $DB->get_record('jitsi', array('id' => $jitsi));
+        $jitsiob->name = 'modificado';
+        $DB->update_record('jitsi', $jitsiob);
         return $jitsiob->numberofparticipants;
     }
 
@@ -768,7 +891,29 @@ class mod_jitsi_external extends external_api {
      * @return external_description
      */
     public static function stop_stream_returns() {
-        return new external_value(PARAM_TEXT, 'Result stop stream');
+        return new external_single_structure(
+            array(
+                'error' => new external_value(PARAM_TEXT, 'error'),
+                'user' => new external_value(PARAM_INT, 'user id'),
+                'usercomplete' => new external_value(PARAM_TEXT, 'user complete name'),
+            )
+        );
+    }
+
+    /**
+     * Returns description of method result value
+     * @return external_description
+     */
+    public static function stop_stream_byerror_returns() {
+        return new external_value(PARAM_TEXT, 'State');
+    }
+
+    /**
+     * Returns description of method result value
+     * @return external_description
+     */
+    public static function stop_stream_noauthor_returns() {
+        return new external_value(PARAM_TEXT, 'State');
     }
 
     /**
@@ -794,7 +939,12 @@ class mod_jitsi_external extends external_api {
         return new external_single_structure(
             array(
                 'stream' => new external_value(PARAM_TEXT, 'stream'),
-                'idsource' => new external_value(PARAM_INT, 'source instance id')
+                'idsource' => new external_value(PARAM_INT, 'source instance id'),
+                'error' => new external_value(PARAM_TEXT, 'error'),
+                'user' => new external_value(PARAM_INT, 'user id'),
+                'usercomplete' => new external_value(PARAM_TEXT, 'user complete name'),
+                'errorinfo' => new external_value(PARAM_TEXT, 'error info'),
+                'link' => new external_value(PARAM_TEXT, 'link')
             )
         );
     }
@@ -805,5 +955,21 @@ class mod_jitsi_external extends external_api {
      */
     public static function update_participants_returns() {
         return new external_value(PARAM_INT, 'Number of partipants');
+    }
+
+    /**
+     * Returns description of method result value
+     * @return external_description
+     */
+    public static function get_participants_returns() {
+        return new external_value(PARAM_INT, 'Number of partipants');
+    }
+
+    /**
+     * Returns description of method parameters
+     * @return external_function_parameters
+     */
+    public static function getminutesfromlastconexion_returns() {
+        return new external_value(PARAM_INT, 'Last conexion timestamp');
     }
 }

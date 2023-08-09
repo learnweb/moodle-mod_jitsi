@@ -59,7 +59,7 @@ $string['privacy:metadata:jitsi:avatar'] = 'The avatar is sent from moodle to sh
 $string['noviewpermission'] = 'You do not have permission for view this Jitsi session';
 $string['minpretime'] = 'Minutes to access';
 $string['help'] = 'Help';
-$string['helpex'] = 'This help text will be displayed at the end in all the Jitsi activities. It\'s a good place for netiquette rules or help instruccions for users.';
+$string['helpex'] = 'This help text customizes the help tab text in Jitsi activities. It\'s a good place for netiquette rules or user help instructions.';
 $string['identification'] = 'ID User';
 $string['identificationex'] = 'ID to show in the session';
 $string['username'] = 'Username';
@@ -176,10 +176,11 @@ $string['deprecatedex'] = 'Deprecated params that probably will not work because
 $string['experimental'] = 'Experimental';
 $string['experimentalex'] = 'These are options that we are experimenting with and that may disappear in future versions.';
 $string['adminaccountex'] = 'At least one account is required in order to stream/record sessions with the "Moodle integrated" method for streaming.
- </br>Just one account can be "<b>in use</b>" and will be used to stream/record all your teacher sessions.
+ </br>Just one account can be "<b>in use</b>" and will be used to stream/record the next recording demanded by one teacher.
  </br>When adding new accounts it\'s recommended <b>to name them with real account names</b> because in the future you could be required to re-login in order to re-authorize the account.
  </br>Only accounts with no recordings related to teacher\'s Jitsi activities and no recordings pending to be deleted from the streaming servers can be removed here using the trash icon.
- </br>New accounts without credentials could appear here when Jitsi activities backups from other server are restored in this one with accounts that was not present here.';
+ </br>New accounts without credentials could appear here when Jitsi activities backups from other server are restored in this one with accounts that was not present here.
+ </br></br>NEW from v3.3.3: a new column called "In queue" allows use all your recorders in round robin. You can add recorders to the queue clicking on "<b>+</b>" and you can remove them from the queue clicking on "<b>-</b>". When a recorder has been used because it was the recorder "<b>in use</b>" (or the next one to be used), the flag "In use" will be set to the next recorder in the queue. This feature allows you to use many recorders in order to avoid YouTube quota limits like the live streams allowed per day.';
 $string['jitsiinterface'] = 'Jitsi interface';
 $string['integrated'] = 'Moodle Integrated';
 $string['deletetooltip'] = 'Delete';
@@ -192,8 +193,10 @@ $string['confirmdeleterecordinactivity'] = 'Confirm you want to delete this reco
 $string['errordeleting'] = 'Error deleting';
 $string['minpretime_help'] = 'Users with moderation permissions will be able to access these minutes before the start';
 $string['domain'] = 'Domain';
-$string['domainex'] = 'Domain Jitsi Server to use. You can search in Google for alternative public Jitsi servers that could be nearest to your users and with less latency.
- If you have your private own Jitsi Server inform it here without "https://".';
+$string['domainex'] = 'Domain Jitsi Server to use. Default server (<b>meet.jit.si</b>) have a time limit of 5 minutes per conference.
+ You can search in Google for alternative public Jitsi servers that could be nearest to your users and with less latency.
+ If you have your private own Jitsi Server inform it here without "https://".
+ The 8x8 professional server uses to be (<b>8x8.vc</b>) and requires to config your credentials in the bellow "Token Configuration" section.';
 $string['sessionisbeingrecorded'] = 'Session is being recorded';
 $string['recordtitle'] = 'Record';
 $string['preparing'] = 'Preparing. Please wait...';
@@ -202,7 +205,9 @@ $string['validitytimevalidation'] = 'The invitation cannot expire before the ses
 $string['privatekey'] = 'Private key';
 $string['tokennconfig8x8'] = '8x8 Servers configuration';
 $string['tokenconfiguration8x8ex'] = 'If you use 8x8 servers you need to configure the following parameters.';
-$string['privatekeyex'] = 'Private key to sign the token with 8x8 server. You can get it from the 8x8 server administration. (https://jaas.8x8.com/)';
+$string['privatekeyex'] = 'Private key to sign the token with 8x8 server. You can get it from the 8x8 server administration. (https://jaas.8x8.com/).
+Download the private key file and copy the content here.
+</br><b>IMPORTANT</b>: remember to update the "Domain" setting to something like <b>8x8.vc</b>';
 $string['apikeyid8x8'] = 'Api Key ID';
 $string['apikeyid8x8ex'] = 'Api Key ID to use with 8x8 server. You can get it from the 8x8 server administration. (https://jaas.8x8.com/)';
 $string['nojitsis'] = 'No Jitsi activities found';
@@ -218,5 +223,37 @@ $string['staticinvitationlinkexview'] = 'Share this link for users who are not e
 $string['jitsi:deleterecord'] = 'Delete record';
 $string['jitsi:editrecordname'] = 'Edit record name';
 $string['whiteboard'] = 'Whiteboard';
-$string['whiteboardex'] = 'Show the whiteboard button to all users.';
+$string['whiteboardex'] = 'Show the whiteboard button to all users. Actually Whiteboard is not available on Jaas Servers.';
 $string['streamingisstarting'] = 'Streaming is starting. Please wait...';
+$string['sessionisbeingrecordingby'] = 'Session is being recorded by {$a}';
+$string['recordingbloquedby'] = 'The recording is blocked by ';
+$string['livesessionsnow'] = 'Recordings on air';
+$string['norecords'] = 'No recordings available';
+$string['crontaskdelete'] = 'Delete recordings';
+$string['numbervideosdeleted'] = 'Number of videos to delete';
+$string['numbervideosdeletedex'] = 'Number of videos to delete in each execution of the cron task';
+$string['videoexpiry'] = 'Retention period';
+$string['videoexpiryex'] = 'Time a deleted video will be available in the streaming server. After this time the video will be deleted from the streaming server.';
+$string['recordsonair'] = 'Recordings on air';
+$string['error'] = 'Error';
+$string['recordingwasbloquedby'] = 'The user who started this recording is no longer participating in the session. Do you want to stop this recording? It was started by ';
+$string['news'] = 'News';
+$string['news1'] = 'If you have recently upgraded,
+ it is recommended that you check the <a href="../mod/jitsi/CHANGES.md">CHANGES.md</a> for updates and set your language to English to be sure you read updated instructions on this configuration screen.
+ </br></br><b>IMPORTANT NOTICE</b>
+ </br>Recently the meet.jit.si public servers have implemented restrictions for the embed mode that limit to 5 minutes per conference
+ (<a href="https://github.com/udima-university/moodle-mod_jitsi#important-announcement-from-meetjitsi-team">read more here</a>).
+ </br>If you want to hire professional hosting services for Jitsi, we recommend <a href="https://jaas.8x8.vc/">https://jaas.8x8.vc/</a>.
+ It is run by the Jitsi developers, they have <b>very competitive prices</b> and this way you help to keep alive the Jitsi Open Source Project.
+ You can <b>enjoy an 80% discount</b> on the first 3 months <b>using the coupon MOODLE23</b> when you sign up for your account.
+ </br></br><b>DISCLAIMER</b></br>This plugin is maintained by UDIMA University (<a href="https://www.udima.es">www.udima.es</a>) and is not related or partner
+ with 8x8 Inc nor with "Jitsi as a service" (jaas).';
+$string['config'] = 'Configuration';
+$string['deleterecord'] = 'Delete record';
+$string['inqueue'] = 'In queue';
+$string['addtoqueue'] = 'Add to queue';
+$string['removefromqueue'] = 'Remove from queue';
+$string['addedtoqueue'] = 'Added to queue';
+$string['removedfromqueue'] = 'Removed from queue';
+$string['internalerror'] = 'Internal error. Contact with the administrator.';
+$string['searchrecords'] = 'Search recordings';

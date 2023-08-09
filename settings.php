@@ -27,6 +27,11 @@ global $DB, $CFG;
 
 if ($ADMIN->fulltree) {
     require_once($CFG->dirroot.'/mod/jitsi/lib.php');
+    $settings->add(new admin_setting_heading('jitsi/news', get_string('news', 'jitsi'),
+    html_writer::tag('div class="alert alert-info" role="alert"', get_string('news1', 'jitsi'),
+        array('style' => 'text-align: center;'))));
+    $settings->add(new admin_setting_heading('jitsi/config', get_string('config', 'jitsi'),
+    ''));
     $settings->add(new admin_setting_configtext('jitsi_domain', 'Domain', 'Domain Jitsi Server', 'meet.jit.si'));
     $settings->add(new admin_setting_configtext('jitsi_domain', get_string('domain', 'jitsi'),
         get_string('domainex', 'jitsi'), 'meet.jit.si'));
@@ -36,13 +41,13 @@ if ($ADMIN->fulltree) {
         'nameandsurname' => get_string('nameandsurname', 'jitsi'),
         'alias' => get_string('alias', 'jitsi')];
     $settings->add(new admin_setting_configselect('jitsi_id', get_string('identification', 'jitsi'),
-        get_string('identificationex', 'jitsi'), null, $options));
+        get_string('identificationex', 'jitsi'), 'username', $options));
     $sessionoptions = ['Course Shortname', 'Session ID', 'Session Name'];
     $sessionoptionsdefault = [0, 1, 2];
 
     $optionsseparator = ['.', '-', '_', 'empty'];
     $settings->add(new admin_setting_configselect('jitsi_separator',
-        get_string('separator', 'jitsi'), get_string('separatorex', 'jitsi'), '.', $optionsseparator));
+        get_string('separator', 'jitsi'), get_string('separatorex', 'jitsi'), 0, $optionsseparator));
     $settings->add(new admin_setting_configmultiselect('jitsi_sesionname',
         get_string('sessionnamefields', 'jitsi'), get_string('sessionnamefieldsex', 'jitsi'),
         $sessionoptionsdefault, $sessionoptions));
@@ -88,13 +93,24 @@ if ($ADMIN->fulltree) {
 
     $streamingoptions = ['0' => get_string('jitsiinterface', 'jitsi'), '1' => get_string('integrated', 'jitsi')];
     $settings->add(new admin_setting_configselect('jitsi_streamingoption', get_string('streamingoption', 'jitsi'),
-        get_string('streamingoptionex', 'jitsi'), null, $streamingoptions));
+        get_string('streamingoptionex', 'jitsi'), '0', $streamingoptions));
 
     $settings->add(new admin_setting_configtext('jitsi_oauth_id', get_string('oauthid', 'jitsi'),
             get_string('oauthidex', 'jitsi', $CFG->wwwroot.'/mod/jitsi/auth.php'), ''));
 
     $settings->add(new admin_setting_configpasswordunmask('jitsi_oauth_secret', get_string('oauthsecret', 'jitsi'),
             get_string('oauthsecretex', 'jitsi'), ''));
+
+    $settings->add(new admin_setting_configtext('mod_jitsi/numbervideosdeleted', get_string('numbervideosdeleted', 'jitsi'),
+            get_string('numbervideosdeletedex', 'jitsi'), '1', PARAM_INT, 1));
+
+    $settings->add(new admin_setting_configduration(
+        'mod_jitsi/videosexpiry',
+        new lang_string('videoexpiry', 'jitsi'),
+        new lang_string('videoexpiryex', 'jitsi'),
+        4 * WEEKSECS,
+        WEEKSECS
+    ));
 
     $link = new moodle_url('/mod/jitsi/adminaccounts.php');
     $settings->add(new admin_setting_heading('jitsi_loginoutyoutube', '', '<a href='.$link.' >'.
@@ -103,6 +119,14 @@ if ($ADMIN->fulltree) {
     $link = new moodle_url('/mod/jitsi/adminrecord.php');
     $settings->add(new admin_setting_heading('jitsi_records_admin', '', '<a href='.$link.' >'.
             get_string('deletesources', 'jitsi').'</a>'));
+
+    $link = new moodle_url('/mod/jitsi/recordingmatrix.php');
+    $settings->add(new admin_setting_heading('jitsi_records_matrix', '', '<a href='.$link.' >'.
+            get_string('livesessionsnow', 'jitsi').'</a>'));
+
+    $link = new moodle_url('/mod/jitsi/search.php');
+    $settings->add(new admin_setting_heading('jitsi_search', '', '<a href='.$link.' >'.
+            get_string('searchrecords', 'jitsi').'</a>'));
 
     // Jitsi Token Section.
     $settings->add(new admin_setting_heading('jitsitoken',
@@ -125,12 +149,6 @@ if ($ADMIN->fulltree) {
     }
 
     // 8x8 servers token configuration
-    $settings->add(new admin_setting_configtextarea('jitsi/privatykey', get_string('privatekey', 'jitsi'),
-        get_string('privatekeyex', 'jitsi'), '', PARAM_TEXT));
-    if ($CFG->branch > 36) {
-        $settings->hide_if('jitsi/privatykey', 'jitsi/tokentype', 'in', '1|0');
-    }
-
     $settings->add(new admin_setting_configtext('jitsi/8x8app_id', get_string('appid', 'jitsi'),
         get_string('appidex', 'jitsi'), null));
     if ($CFG->branch > 36) {
@@ -143,6 +161,11 @@ if ($ADMIN->fulltree) {
         $settings->hide_if('jitsi/8x8apikey_id', 'jitsi/tokentype', 'in', '1|0');
     }
 
+    $settings->add(new admin_setting_configtextarea('jitsi/privatykey', get_string('privatekey', 'jitsi'),
+    get_string('privatekeyex', 'jitsi'), '', PARAM_TEXT));
+    if ($CFG->branch > 36) {
+        $settings->hide_if('jitsi/privatykey', 'jitsi/tokentype', 'in', '1|0');
+    }
 
     // Experimental Section.
     $settings->add(new admin_setting_heading('jitsiexperimental', get_string('experimental', 'jitsi'),
