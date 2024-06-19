@@ -15,15 +15,20 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Prints a particular instance of jitsi
+ * Library of interface functions and constants for module jitsi
  *
- * You can have a rather longer description of the file as well,
- * if you like, and it can span multiple lines.
+ * All the core Moodle functions, neeeded to allow the module to work
+ * integrated in Moodle should be placed here.
+ *
+ * All the jitsi specific functions, needed to implement all the module
+ * logic, should go to locallib.php. This will help to save some memory when
+ * Moodle is performing actions across all modules.
  *
  * @package    mod_jitsi
- * @copyright  2021 Sergio Comerón <sergiocomeron@icloud.com>
+ * @copyright  2021 Sergio Comerón Sánchez-Paniagua <sergiocomeron@icloud.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 require_once(dirname(dirname(dirname(__FILE__))).'/config.php');
 require_once(dirname(dirname(dirname(__FILE__))).'/lib/moodlelib.php');
 require_once(dirname(__FILE__).'/lib.php');
@@ -41,7 +46,7 @@ if ($name) {
         throw new \Exception('Api client not found on '.$CFG->wwwroot.'/mod/jitsi/api/vendor/autoload.php');
     }
 
-    $accountbyname = $DB->get_record('jitsi_record_account', array('name' => $name));
+    $accountbyname = $DB->get_record('jitsi_record_account', ['name' => $name]);
     if ($accountbyname) {
         if ($accountbyname->inuse == 1 && $accountbyname->clientaccesstoken == null && $accountbyname->clientrefreshtoken == null) {
             $accountbyname->inuse = 0;
@@ -49,7 +54,7 @@ if ($name) {
         }
     }
 
-    $accountinuse = $DB->get_record('jitsi_record_account', array('inuse' => 1));
+    $accountinuse = $DB->get_record('jitsi_record_account', ['inuse' => 1]);
 
     unset($_SESSION[$tokensessionkey]);
     if ($accountinuse) {
@@ -80,7 +85,7 @@ if ($name) {
     $_SESSION['name'] = $name;
 }
 
-$accounttab = $DB->get_record('jitsi_record_account', array('name' => $_SESSION['name']));
+$accounttab = $DB->get_record('jitsi_record_account', ['name' => $_SESSION['name']]);
 if (!$accounttab) {
     $_SESSION[$tokensessionkey] = null;
 }
@@ -150,7 +155,7 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
             $link = new moodle_url('/mod/jitsi/adminaccounts.php');
             echo '<a href='.$link.'>'.get_string('back').'</a>';
 
-            $account = $DB->get_record('jitsi_record_account', array('name' => $_SESSION['name']));
+            $account = $DB->get_record('jitsi_record_account', ['name' => $_SESSION['name']]);
 
             if ($account == null) {
                 $account = new stdClass();
@@ -174,10 +179,11 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
 
         } catch (Google_Service_Exception $e) {
             $htmlbody = sprintf('<p>A service error occurred: <code>%s</code></p>',
-                        htmlspecialchars($e->getMessage()));
+                        htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401));
+
         } catch (Google_Exception $e) {
-            $htmlbody = sprintf('<p>An client error occurred: <code>%s</code></p>',
-                        htmlspecialchars($e->getMessage()));
+            $htmlbody = sprintf('<p>A service error occurred: <code>%s</code></p>',
+                        htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401));
         }
         $_SESSION[$tokensessionkey] = $client->getAccessToken();
 

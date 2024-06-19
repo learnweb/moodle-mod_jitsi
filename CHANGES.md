@@ -1,4 +1,86 @@
 # Changelog
+## v3.4.4 (2024050900)
+## Fixed
+  * Fixed problems new recordings table
+   
+ ---
+
+## v3.4.3 (2024050900)
+## Added
+ * Breakoutroom options
+## Changed
+ * Improved adaptation when expanding the window.
+ * New Google Api 2.16.0
+ 
+ ---
+
+## v3.4.2 (2024032100)
+## Added
+ * Attendance user list now linked with user profile
+## Fixed
+ * Fixes the problem that caused the search filters to not be respected when turning pages.
+ * Fix error writing to the database when creating a new jitsi activity when inviteopcions is activated #126
+ * Fix the URL is not valid when jitsi_id is first name + lasta name or alias #125
+## Changed
+ * New function normalizesessionname for normalize session name.
+
+---
+
+## v3.4.1 (2024022800)
+### Added
+ * Attendance user list now linked with user profile
+ * Attendance info show minutes today
+### Fixed
+ * Fix problem with end date and start date on shared sessions
+ * Show acces button on form universal when user is logged
+ * Fix problem with search pagination when search with user or recorder filter
+### Changed
+ * New explication for external link on configuration page
+ * Pagination for attendees table
+
+---
+
+## v3.4 (2023020900)
+### Added
+ * Add user and recorder filter for search recordings
+ * Add latency parameter
+ * New capability for view records. 
+ * Add startwithaudiomuted and startwithvideomuted parameters
+### Fixed
+ * Private sessions error.
+ * Url validation for username.
+### Changed
+ * New mode for share sessions on courses. Now if you want to share a session between two or more courses you have to copy the token that you will find on the configuration page and enter it in the course where you want to share it.
+ * URL link for guest users now is on configuration page. 
+ * New Google Api 2.15.3
+ * Refactoring doembedable function
+
+---
+
+## v3.3.9 (2023102300)
+### Added 
+* Show course on search videos page
+* Add max participants assistant in search result
+* Add log url in error mail
+* New set recordings not for kids #122. (Pay attention to this new parameter. Before this update the videos were marked as suitable for children. If you want to continue marking videos with this restriction, please activate this option. By default it is disabled.)
+### Fixed
+* Delete mod_jitsi_delete_recordsource service from services #121
+* Index.php corrections. (visibility, table, etc...)
+* Delete title and description for v4.0
+* Fix for cross-version compatibility, the $flags parameter should be explicitly set
+* Add boostrap video responsive for videos on search page
+* Fix redirect to login page when enter with link.
+* Fix problem when edit record title
+* Fix error with str_replace. Replace numbers.
+### Changed
+* User on search page is firstname and lastname. Username is on tooltip
+* Update records with no participants on recordings on air page
+* Add footer for link pages if is loggedin and delete intro for 4
+* Order at mod_jitsi_inplace_editable.
+* Better presentation videos recording on search page
+
+---
+
 ## v3.3.4 (2023062700)
 ### Added
 * Round Robin: Add rotating shift queue for recordings. Recordings are now distributed among all session recordings if they are in the queue.

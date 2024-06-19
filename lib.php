@@ -93,10 +93,8 @@ function jitsi_add_instance($jitsi,  $mform = null) {
     $time = time();
     $jitsi->timecreated = $time;
     $cmid = $jitsi->coursemodule;
-    $jitsi->token = bin2hex(random_bytes(32));
     $jitsi->id = $DB->insert_record('jitsi', $jitsi);
     jitsi_update_calendar($jitsi, $cmid);
-
     return $jitsi->id;
 }
 
@@ -142,11 +140,11 @@ function jitsi_refresh_events($courseid = 0, $instance = null, $cm = null) {
 
     if (isset($instance)) {
         if (!is_object($instance)) {
-            $instance = $DB->get_record('jitsi', array('id' => $instance), '*', MUST_EXIST);
+            $instance = $DB->get_record('jitsi', ['id' => $instance], '*', MUST_EXIST);
         }
         if (isset($cm)) {
             if (!is_object($cm)) {
-                $cm = (object)array('id' => $cm);
+                $cm = (object) ['id' => $cm];
             }
         } else {
             $cm = get_coursemodule_from_instance('jitsi', $instance->id);
@@ -159,7 +157,7 @@ function jitsi_refresh_events($courseid = 0, $instance = null, $cm = null) {
         if (!is_numeric($courseid)) {
             return false;
         }
-        if (!$jitsis = $DB->get_records('jitsi', array('course' => $courseid))) {
+        if (!$jitsis = $DB->get_records('jitsi', ['course' => $courseid])) {
             return true;
         }
     } else {
@@ -187,14 +185,14 @@ function jitsi_refresh_events($courseid = 0, $instance = null, $cm = null) {
 function jitsi_delete_instance($id) {
     global $CFG, $DB;
 
-    if (! $jitsi = $DB->get_record('jitsi', array('id' => $id))) {
+    if (! $jitsi = $DB->get_record('jitsi', ['id' => $id])) {
         return false;
     }
 
     $result = true;
-    $DB->delete_records('jitsi_record', array('jitsi' => $jitsi->id));
+    $DB->delete_records('jitsi_record', ['jitsi' => $jitsi->id]);
 
-    if (! $DB->delete_records('jitsi', array('id' => $jitsi->id))) {
+    if (! $DB->delete_records('jitsi', ['id' => $jitsi->id])) {
         $result = false;
     }
 
@@ -211,7 +209,7 @@ function jitsi_delete_instance($id) {
 function jitsi_myprofile_navigation(core_user\output\myprofile\tree $tree, $user, $iscurrentuser) {
     global $DB, $CFG, $USER;
     if ($CFG->jitsi_privatesessions == 1) {
-        $urlparams = array('user' => $user->id);
+        $urlparams = ['user' => $user->id];
         $url = new moodle_url('/mod/jitsi/viewpriv.php', $urlparams);
         $category = new core_user\output\myprofile\category('jitsi',
             get_string('jitsi', 'jitsi'), null);
@@ -251,10 +249,10 @@ function base64urldecode($inputstr) {
  * @param boolean $anal - If set to *true*, will remove all non-alphanumeric characters.
  */
 function string_sanitize($string, $forcelowercase = true, $anal = false) {
-    $strip = array("~", "`", "!", "@", "#", "$", "%", "^", "&", "*", "(", ")",
+    $strip = ["~", "`", "!", "@", "#", "$", "%", "^", "&", "*", "(", ")",
             "_", "=", "+", "[", "{", "]", "}", "\\", "|", ";", ":", "\"",
             "'", "&#8216;", "&#8217;", "&#8220;", "&#8221;", "&#8211;", "&#8212;",
-            "â€”", "â€“", ",", "<", ".", ">", "/", "?");
+            "â€”", "â€“", ",", "<", ".", ">", "/", "?", ];
     $clean = trim(str_replace($strip, "", strip_tags($string)));
     $clean = preg_replace('/\s+/', "-", $clean);
     $clean = ($anal) ? preg_replace("/[^a-zA-Z0-9]/", "", $clean) : $clean;
@@ -280,8 +278,7 @@ function string_sanitize($string, $forcelowercase = true, $anal = false) {
 function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jitsi, $universal = false,
         $user = null) {
     global $CFG, $DB, $PAGE, $USER;
-    $sessionnorm = str_replace(array(' ', ':', '"', 'º', 'ª', '{', '}', '@', '[', ']', '^', '_', '{',
-            '|', '}', '~', '@', '·', '#', '4', '$', '~', '%', '½', '5', '½', '%'), '', $session);
+    $sessionnorm = normalizesessionname($session);
     if ($teacher == 1) {
         $teacher = true;
         $affiliation = "owner";
@@ -358,7 +355,7 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     echo "<div class=\"row\">";
     echo "<div class=\"col-sm\">";
 
-    $account = $DB->get_record('jitsi_record_account', array('inuse' => 1));
+    $account = $DB->get_record('jitsi_record_account', ['inuse' => 1]);
 
     echo "<div class=\"row\">";
     echo "<div class=\"col-sm-9\">";
@@ -368,7 +365,7 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     if ($user == null) {
         if ($CFG->jitsi_livebutton == 1 && has_capability('mod/jitsi:record', $PAGE->context)
             && $account != null && $universal == false
-            && ($CFG->jitsi_streamingoption == 1)) {
+            && ($CFG->jitsi_streamingoption == 1) && $jitsi->sessionwithtoken == 0) {
             echo "<div class=\"text-right\">";
             echo "<div class=\"custom-control custom-switch\">";
             echo "<input type=\"checkbox\" class=\"custom-control-input\" id=\"recordSwitch\"";
@@ -386,6 +383,23 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     echo "</div></div>";
     echo "<hr>";
 
+    echo '<style>
+    .cuadrado-wrapper {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+    .jitsi-container {
+        width: calc(90vw);
+        height: calc(90vw * 9 / 16);
+        max-width: calc(90vh * 16 / 9);
+        max-height: calc(90vh);
+    }
+    </style>';
+    echo '<div class="cuadrado-wrapper"><div class="jitsi-container" id="jitsi-container"></div></div>';
+
     echo "<script>\n";
     echo "if (document.getElementById(\"recordSwitch\") != null) {\n";
     echo "  document.getElementById(\"recordSwitch\").disabled = true;\n";
@@ -395,6 +409,20 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     echo "const domain = \"".$CFG->jitsi_domain."\";\n";
     echo "const options = {\n";
     echo "configOverwrite: {\n";
+
+    echo "breakoutRooms: {";
+    if (get_config('mod_jitsi', 'allowbreakoutrooms') == '1') {
+        echo "    hideAddRoomButton: false,";
+        echo "    hideAutoAssignButton: false,";
+        echo "    hideJoinRoomButton: false,";
+    } else {
+        echo "    hideAddRoomButton: true,";
+        echo "    hideAutoAssignButton: true,";
+        echo "    hideJoinRoomButton: true,";
+    }
+    echo "},";
+
+    echo "subject: '".$jitsi->name."',\n";
     echo "disableSelfView: false,\n";
     echo "defaultLanguage: '".current_language()."',\n";
     echo "disableInviteFunctions: true,\n";
@@ -462,8 +490,18 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     echo "disableProfile: true,\n";
     echo "prejoinPageEnabled: false,";
     echo "channelLastN: ".$CFG->jitsi_channellastcam.",\n";
-    echo "startWithAudioMuted: true,\n";
-    echo "startWithVideoMuted: true,\n";
+
+    if (get_config('mod_jitsi', 'startwithaudiomuted') == '1') {
+        echo "startWithAudioMuted: true,\n";
+    } else {
+        echo "startWithAudioMuted: false,\n";
+    }
+
+    if (get_config('mod_jitsi', 'startwithvideomuted') == '1') {
+        echo "startWithVideoMuted: true,\n";
+    } else {
+        echo "startWithVideoMuted: false,\n";
+    }
     echo "},\n";
 
     $appid8x8 = get_config('jitsi', '8x8app_id');
@@ -472,7 +510,7 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
         $header = json_encode([
             "kid" => get_config('jitsi', '8x8apikey_id'),
             "typ" => "JWT",
-            "alg" => "RS256"
+            "alg" => "RS256",
         ]);
 
         $payload = json_encode([
@@ -488,15 +526,15 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
                     'email' => $mail,
                     'name' => $nombre,
                     'avatar' => $avatar,
-                    'id' => ""
+                    'id' => "",
                 ],
                 'features' => [
                     'recording' => $teacher,
                     'livestreaming' => $teacher,
                     'transcription' => $teacher,
-                    'outbound-call' => $teacher
-                ]
-            ]
+                    'outbound-call' => $teacher,
+                ],
+            ],
         ]);
         echo "roomName: \"".$appid8x8."/".urlencode($sessionnorm)."\",\n";
         $payloadencoded = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
@@ -506,7 +544,7 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
         $header = json_encode([
             "kid" => "jitsi/custom_key_name",
             "typ" => "JWT",
-            "alg" => "HS256"
+            "alg" => "HS256",
         ], JSON_UNESCAPED_SLASHES);
         $base64urlheader = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($header));
         $payload = json_encode([
@@ -516,16 +554,16 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
                     "avatar" => $avatar,
                     "name" => $nombre,
                     "email" => $mail,
-                    "id" => ""
+                    "id" => "",
                 ],
-                "group" => ""
+                "group" => "",
             ],
             "aud" => "jitsi",
             "iss" => $CFG->jitsi_app_id,
             "sub" => $CFG->jitsi_domain,
             "room" => urlencode($sessionnorm),
             "exp" => time() + 24 * 3600,
-            "moderator" => has_capability('mod/jitsi:moderation', $PAGE->context)
+            "moderator" => has_capability('mod/jitsi:moderation', $PAGE->context),
         ], JSON_UNESCAPED_SLASHES);
         echo "roomName: \"".urlencode($sessionnorm)."\",\n";
         $payloadencoded = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
@@ -548,15 +586,15 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
             echo "parentNode: document.querySelector('#region-main'),\n";
         }
     } else {
-        echo "parentNode: document.querySelector('#region-main'),\n";
+        echo "parentNode: document.querySelector('#jitsi-container'),\n";
     }
     echo "interfaceConfigOverwrite:{\n";
     echo "TOOLBAR_BUTTONS: ".$buttons.",\n";
     echo "SHOW_JITSI_WATERMARK: true,\n";
     echo "JITSI_WATERMARK_LINK: '".$CFG->jitsi_watermarklink."',\n";
     echo "},\n";
-    echo "width: '100%',\n";
-    echo "height: 650,\n";
+    echo "width: '100%',";
+    echo "height: '100%',";
     echo "}\n";
     echo "const api = new JitsiMeetExternalAPI(domain, options);\n";
     echo "api.addListener('videoConferenceJoined', () => {\n";
@@ -566,11 +604,11 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
     $navigator = $_SERVER['HTTP_USER_AGENT'];
 
     $cm = get_coursemodule_from_id('jitsi', $cmid, 0, false, MUST_EXIST);
-    $event = \mod_jitsi\event\jitsi_session_enter::create(array(
+    $event = \mod_jitsi\event\jitsi_session_enter::create([
         'objectid' => $PAGE->cm->instance,
         'context' => $PAGE->context,
-        'other' => array('navigator' => $navigator)
-      ));
+        'other' => ['navigator' => $navigator],
+    ]);
     $event->add_record_snapshot('course', $PAGE->course);
     $event->add_record_snapshot($PAGE->cm->modname, $jitsi);
     $event->trigger();
@@ -1005,6 +1043,335 @@ function createsession($teacher, $cmid, $avatar, $nombre, $session, $mail, $jits
 }
 
 /**
+ * Create privatesession
+ * @param int $teacher - Moderation
+ * @param int $cmid - Course module
+ * @param string $avatar - Avatar
+ * @param string $nombre - Name
+ * @param string $session - sesssion name
+ * @param string $mail - mail
+ * @param stdClass $jitsi - Jitsi session
+ * @param bool $universal - Say if is universal session
+ * @param stdClass $user - User object
+ */
+function createsessionpriv($teacher, $cmid, $avatar, $nombre, $session, $mail, $jitsi, $universal = false,
+        $user = null) {
+    global $CFG, $DB, $PAGE, $USER;
+    $sessionnorm = normalizesessionname($session);
+    if ($teacher == 1) {
+        $teacher = true;
+        $affiliation = "owner";
+    } else {
+        $teacher = false;
+        $affiliation = "member";
+    }
+    if ($user != null) {
+        $context = context_system::instance();
+    } else {
+        $context = context_module::instance($cmid);
+    }
+
+    if ($universal == false) {
+        if (!has_capability('mod/jitsi:view', $context)) {
+            notice(get_string('noviewpermission', 'jitsi'));
+        }
+    }
+
+    echo "<script src=\"//ajax.googleapis.com/ajax/libs/jquery/2.0.0/jquery.min.js\"></script>";
+    echo "<script src=\"https://".$CFG->jitsi_domain."/external_api.js\"></script>\n";
+
+    $streamingoption = '';
+    if (($CFG->jitsi_livebutton == 1) && (has_capability('mod/jitsi:record', $PAGE->context))
+        && ($CFG->jitsi_streamingoption == 0)) {
+        $streamingoption = 'livestreaming';
+    }
+
+    $youtubeoption = '';
+    if ($CFG->jitsi_shareyoutube == 1) {
+        $youtubeoption = 'sharedvideo';
+    }
+    $bluroption = '';
+    if ($CFG->jitsi_blurbutton == 1) {
+        $bluroption = 'select-background';
+    }
+    $security = '';
+    if ($CFG->jitsi_securitybutton == 1) {
+        $security = 'security';
+    }
+    $record = '';
+    if ($CFG->jitsi_record == 1 && has_capability('mod/jitsi:record', $PAGE->context)) {
+        $record = 'recording';
+    }
+    $invite = '';
+    $muteeveryone = '';
+    $mutevideoeveryone = '';
+    if (has_capability('mod/jitsi:moderation', $PAGE->context)) {
+        $muteeveryone = 'mute-everyone';
+        $mutevideoeveryone = 'mute-video-everyone';
+    }
+
+    $participantspane = '';
+    if (has_capability('mod/jitsi:moderation', $PAGE->context) || $CFG->jitsi_participantspane == 1 ) {
+        $participantspane = 'participants-pane';
+    }
+
+    $raisehand = '';
+    if ($CFG->jitsi_raisehand == 1 ) {
+        $raisehand = 'raisehand';
+    }
+
+    $whiteboard = '';
+    if ($CFG->jitsi_whiteboard == 1 ) {
+        $whiteboard = 'whiteboard';
+    }
+
+    $buttons = "['microphone', 'camera', 'closedcaptions', 'desktop', 'fullscreen',
+        'fodeviceselection', 'hangup', 'chat', '".$record."', 'etherpad', '".$youtubeoption."',
+        'settings', '".$raisehand."', 'videoquality', '".$streamingoption."','filmstrip', '".$invite."', 'stats',
+        'shortcuts', 'tileview', '".$bluroption."', 'download', 'help', '".$muteeveryone."',
+        '".$mutevideoeveryone."', '".$security."', '".$participantspane."', '".$whiteboard."']";
+
+    echo "<div class=\"row\">";
+    echo "<div class=\"col-sm\">";
+
+    $account = $DB->get_record('jitsi_record_account', ['inuse' => 1]);
+
+    echo "<div class=\"row\">";
+    echo "<div class=\"col-sm-9\">";
+    echo "<div id=\"state\"><div class=\"alert alert-light\" role=\"alert\"></div></div>";
+    echo "</div>";
+    echo "<div class=\"col-sm-3 text-right\">";
+
+    echo "</div>";
+    echo "</div>";
+
+    echo "</div></div>";
+    echo "<hr>";
+
+    echo "<script>\n";
+    echo "if (document.getElementById(\"recordSwitch\") != null) {\n";
+    echo "  document.getElementById(\"recordSwitch\").disabled = true;\n";
+    echo "  setTimeout(function() { document.getElementById(\"recordSwitch\").disabled = false; }, 5000);\n";
+    echo "}\n";
+
+    echo "const domain = \"".$CFG->jitsi_domain."\";\n";
+    echo "const options = {\n";
+    echo "configOverwrite: {\n";
+
+    echo "breakoutRooms: {";
+    if (get_config('mod_jitsi', 'allowbreakoutrooms') == '1') {
+        echo "    hideAddRoomButton: false,";
+        echo "    hideAutoAssignButton: false,";
+        echo "    hideJoinRoomButton: false,";
+    } else {
+        echo "    hideAddRoomButton: true,";
+        echo "    hideAutoAssignButton: true,";
+        echo "    hideJoinRoomButton: true,";
+    }
+    echo "},";
+
+    echo "subject: '".$jitsi->name."',\n";
+    echo "disableSelfView: false,\n";
+    echo "defaultLanguage: '".current_language()."',\n";
+    echo "disableInviteFunctions: true,\n";
+    echo "recordingService: {\n";
+    if ($CFG->jitsi_livebutton == 1) {
+        echo "enabled: true,\n";
+    } else {
+        echo "enabled: false,\n";
+    }
+    echo "},\n";
+    echo "remoteVideoMenu: {\n";
+    echo "disableGrantModerator: true, \n";
+    echo "},\n";
+
+    echo "buttonsWithNotifyClick: [
+           {
+                key: 'camera',
+                preventExecution: false
+           },
+           {
+                key: 'desktop',
+                preventExecution: false
+           },
+           {
+                key: 'tileview',
+                preventExecution: false
+           },
+           {
+                key: 'chat',
+                preventExecution: false
+           },
+           {
+                key: 'chat',
+                preventExecution: false
+           },
+           {
+                key: 'microphone',
+                preventExecution: false
+           },
+           {
+                key: '__end',
+                preventExecution: true
+           }
+    ],\n";
+
+    echo "disableDeepLinking: true,\n";
+
+    if (!has_capability('mod/jitsi:moderation', $PAGE->context)) {
+        echo "remoteVideoMenu: {\n";
+        echo "    disableKick: true,\n";
+        echo "    disableGrantModerator: true\n";
+        echo "},\n";
+        echo "disableRemoteMute: true,\n";
+    }
+
+    if ($CFG->jitsi_reactions == 0) {
+        echo "disableReactions: true,\n";
+    }
+
+    if ($CFG->jitsi_livebutton == 0) {
+        echo "liveStreamingEnabled: false,\n";
+    }
+
+    echo "toolbarButtons: ".$buttons.",\n";
+    echo "disableProfile: true,\n";
+    echo "prejoinPageEnabled: false,";
+    echo "channelLastN: ".$CFG->jitsi_channellastcam.",\n";
+    if (get_config('mod_jitsi', 'startwithaudiomuted') == '1') {
+        echo "startWithAudioMuted: true,\n";
+    } else {
+        echo "startWithAudioMuted: false,\n";
+    }
+
+    if (get_config('mod_jitsi', 'startwithvideomuted') == '1') {
+        echo "startWithVideoMuted: true,\n";
+    } else {
+        echo "startWithVideoMuted: false,\n";
+    }
+    echo "},\n";
+
+    $appid8x8 = get_config('jitsi', '8x8app_id');
+
+    if (get_config('jitsi', 'tokentype') == '2') {
+        $header = json_encode([
+            "kid" => get_config('jitsi', '8x8apikey_id'),
+            "typ" => "JWT",
+            "alg" => "RS256",
+        ]);
+
+        $payload = json_encode([
+            'iss' => 'chat',
+            'aud' => 'jitsi',
+            'exp' => time() + 24 * 3600,
+            'nbf' => time() - 10,
+            'room' => '*',
+            'sub' => $appid8x8,
+            'context' => [
+                'user' => [
+                    'moderator' => has_capability('mod/jitsi:moderation', $PAGE->context),
+                    'email' => $mail,
+                    'name' => $nombre,
+                    'avatar' => $avatar,
+                    'id' => "",
+                ],
+                'features' => [
+                    'recording' => $teacher,
+                    'livestreaming' => $teacher,
+                    'transcription' => $teacher,
+                    'outbound-call' => $teacher,
+                ],
+            ],
+        ]);
+        echo "roomName: \"".$appid8x8."/".urlencode($sessionnorm)."\",\n";
+        $payloadencoded = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
+        $headerencoded = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($header));
+        openssl_sign( $headerencoded . "." . $payloadencoded, $signature, get_config('jitsi', 'privatykey'), OPENSSL_ALGO_SHA256);
+    } else if (set_config('jitsi', 'tokentype') == '1') {
+        $header = json_encode([
+            "kid" => "jitsi/custom_key_name",
+            "typ" => "JWT",
+            "alg" => "HS256",
+        ], JSON_UNESCAPED_SLASHES);
+        $base64urlheader = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($header));
+        $payload = json_encode([
+            "context" => [
+                "user" => [
+                    "affiliation" => $affiliation,
+                    "avatar" => $avatar,
+                    "name" => $nombre,
+                    "email" => $mail,
+                    "id" => "",
+                ],
+                "group" => "",
+            ],
+            "aud" => "jitsi",
+            "iss" => $CFG->jitsi_app_id,
+            "sub" => $CFG->jitsi_domain,
+            "room" => urlencode($sessionnorm),
+            "exp" => time() + 24 * 3600,
+            "moderator" => has_capability('mod/jitsi:moderation', $PAGE->context),
+        ], JSON_UNESCAPED_SLASHES);
+        echo "roomName: \"".urlencode($sessionnorm)."\",\n";
+        $payloadencoded = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
+        $headerencoded = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($header));
+        $signature = hash_hmac('sha256', $headerencoded . "." . $payloadencoded, $CFG->jitsi_secret, true);
+    }
+
+    if ((get_config('jitsi', 'tokentype') == '1' && ($CFG->jitsi_app_id != null && $CFG->jitsi_secret != null))
+        || get_config('jitsi', 'tokentype') == '2') {
+        $signatureencoded = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($signature));
+        $jwt = $headerencoded . "." . $payloadencoded . "." . $signatureencoded;
+        echo "jwt: \"".$jwt."\",\n";
+    }
+
+    if ($CFG->branch < 36) {
+        $themeconfig = theme_config::load($CFG->theme);
+        if ($CFG->theme == 'boost' || in_array('boost', $themeconfig->parents)) {
+            echo "parentNode: document.querySelector('#region-main .card-body'),\n";
+        } else {
+            echo "parentNode: document.querySelector('#region-main'),\n";
+        }
+    } else {
+        echo "parentNode: document.querySelector('#jitsi-container'),\n";
+    }
+    echo "interfaceConfigOverwrite:{\n";
+    echo "TOOLBAR_BUTTONS: ".$buttons.",\n";
+    echo "SHOW_JITSI_WATERMARK: true,\n";
+    echo "JITSI_WATERMARK_LINK: '".$CFG->jitsi_watermarklink."',\n";
+    echo "},\n";
+    echo "width: '100%',\n";
+    echo "height: '100%',\n";
+    echo "}\n";
+    echo "const api = new JitsiMeetExternalAPI(domain, options);\n";
+
+    if ($CFG->jitsi_finishandreturn == 1) {
+        echo "api.on('readyToClose', () => {\n";
+        echo "    api.dispose();\n";
+        if ($universal == false && $user == null) {
+            echo "    location.href=\"".$CFG->wwwroot."/mod/jitsi/view.php?id=".$cmid."\";";
+        } else if ($universal == true && $user == null) {
+            echo "    location.href=\"".$CFG->wwwroot."/mod/jitsi/formuniversal.php?t=".$jitsi->token."\";";
+        } else if ($user != null) {
+            echo "    location.href=\"".$CFG->wwwroot."/mod/jitsi/viewpriv.php?user=".$user."\";";
+        }
+        echo  "});\n";
+    }
+
+    if ($CFG->jitsi_password != null) {
+        echo "api.addEventListener('participantRoleChanged', function(event) {\n";
+        echo "    if (event.role === \"moderator\") {\n";
+        echo "        api.executeCommand('password', '".$CFG->jitsi_password."');\n";
+        echo "    }\n";
+        echo "});\n";
+        echo "api.on('passwordRequired', function () {\n";
+        echo "    api.executeCommand('password', '".$CFG->jitsi_password."');\n";
+        echo "});\n";
+    }
+    echo "</script>\n";
+}
+
+/**
  * Check if a date is out of time
  * @param stdClass $jitsi jitsi instance
  */
@@ -1069,13 +1436,13 @@ function sendnotificationprivatesession($fromuser, $touser) {
     $message->fullmessagehtml = get_string('user').' <a href='.$CFG->wwwroot.'/user/profile.php?id='.$fromuser->id.'> '
     . $fromuser->firstname .' '. $fromuser->lastname
     . '</a> '.get_string('hasentered', 'jitsi').'. '.get_string('click', 'jitsi').'<a href='
-    . new moodle_url('/mod/jitsi/viewpriv.php', array('user' => $touser->id, 'fromuser' => $fromuser->id))
+    . new moodle_url('/mod/jitsi/viewpriv.php', ['user' => $touser->id, 'fromuser' => $fromuser->id])
     .'> '.get_string('here', 'jitsi').'</a> '.get_string('toenter', 'jitsi');
     $message->smallmessage = get_string('userenter', 'jitsi', $fromuser->firstname .' '. $fromuser->lastname);
     $message->notification = 1;
-    $message->contexturl = new moodle_url('/mod/jitsi/viewpriv.php', array('user' => $touser->id, 'fromuser' => $fromuser->id));
+    $message->contexturl = new moodle_url('/mod/jitsi/viewpriv.php', ['user' => $touser->id, 'fromuser' => $fromuser->id]);
     $message->contexturlname = 'Private session';
-    $content = array('*' => array('header' => '', 'footer' => ''));
+    $content = ['*' => ['header' => '', 'footer' => '']];
     $message->set_additional_content('email', $content);
     $messageid = message_send($message);
 }
@@ -1098,13 +1465,13 @@ function sendcallprivatesession($fromuser, $touser) {
     $message->fullmessagehtml = get_string('user').' <a href='.$CFG->wwwroot.'/user/profile.php?id='.$fromuser->id.'> '
     . $fromuser->firstname .' '. $fromuser->lastname
     . '</a> '.get_string('iscalling', 'jitsi').'. '.get_string('click', 'jitsi').'<a href='
-    . new moodle_url('/mod/jitsi/viewpriv.php', array('user' => $fromuser->id))
+    . new moodle_url('/mod/jitsi/viewpriv.php', ['user' => $fromuser->id])
     .'> '.get_string('here', 'jitsi').'</a> '.get_string('toenter', 'jitsi');
     $message->smallmessage = get_string('usercall', 'jitsi', $fromuser->firstname .' '. $fromuser->lastname);
     $message->notification = 1;
-    $message->contexturl = new moodle_url('/mod/jitsi/viewpriv.php', array('user' => $fromuser->id));
+    $message->contexturl = new moodle_url('/mod/jitsi/viewpriv.php', ['user' => $fromuser->id]);
     $message->contexturlname = 'Private session';
-    $content = array('*' => array('header' => '', 'footer' => ''));
+    $content = ['*' => ['header' => '', 'footer' => '']];
     $message->set_additional_content('email', $content);
     $messageid = message_send($message);
 }
@@ -1116,14 +1483,14 @@ function sendcallprivatesession($fromuser, $touser) {
  */
 function marktodelete($idrecord, $option) {
     global $DB;
-    $record = $DB->get_record('jitsi_record', array('id' => $idrecord));
-    $source = $DB->get_record('jitsi_source_record', array('id' => $record->source));
+    $record = $DB->get_record('jitsi_record', ['id' => $idrecord]);
+    $source = $DB->get_record('jitsi_source_record', ['id' => $record->source]);
     if ($option == 1) {
         $record->deleted = 1;
     } else if ($option == 2) {
         $record->deleted = 2;
     }
-    $records = $DB->get_records('jitsi_record', array('source' => $record->source));
+    $records = $DB->get_records('jitsi_record', ['source' => $record->source]);
     if (count($records) == 1) {
         togglestate($source->link);
     }
@@ -1136,8 +1503,8 @@ function marktodelete($idrecord, $option) {
  */
 function delete_jitsi_record($source) {
     global $DB;
-    $DB->delete_records('jitsi_record', array('source' => $source));
-    $DB->delete_records('jitsi_source_record', array('id' => $source));
+    $DB->delete_records('jitsi_record', ['source' => $source]);
+    $DB->delete_records('jitsi_source_record', ['id' => $source]);
 }
 
 /**
@@ -1147,7 +1514,7 @@ function delete_jitsi_record($source) {
 function isdeletable($sourcerecord) {
     $res = true;
     global $DB;
-    $records = $DB->get_records('jitsi_record', array('source' => $sourcerecord, 'deleted' => 0));
+    $records = $DB->get_records('jitsi_record', ['source' => $sourcerecord, 'deleted' => 0]);
     if (!$records == null) {
         $res = false;
     }
@@ -1161,8 +1528,8 @@ function isdeletable($sourcerecord) {
 function deleterecordyoutube($idsource) {
     global $CFG, $DB, $PAGE;
     $res = false;
-    $source = $DB->get_record('jitsi_source_record', array('id' => $idsource));
-    $account = $DB->get_record('jitsi_record_account', array('id' => $source->account));
+    $source = $DB->get_record('jitsi_source_record', ['id' => $idsource]);
+    $account = $DB->get_record('jitsi_record_account', ['id' => $source->account]);
     if (isdeletable($idsource)) {
         if ($source->link != null) {
             if (!file_exists(__DIR__ . '/api/vendor/autoload.php')) {
@@ -1179,9 +1546,7 @@ function deleterecordyoutube($idsource) {
 
             $_SESSION[$tokensessionkey] = $account->clientaccesstoken;
             $client->setAccessToken($_SESSION[$tokensessionkey]);
-            $t = time();
-            $timediff = $t - $account->tokencreated;
-            if ($timediff > 3599) {
+            if ($client->isAccessTokenExpired()) {
                 $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($account->clientrefreshtoken);
                 try {
                     $account->clientaccesstoken = $newaccesstoken["access_token"];
@@ -1213,7 +1578,7 @@ function deleterecordyoutube($idsource) {
             }
             $youtube = new Google_Service_YouTube($client);
             try {
-                $listresponse = $youtube->videos->listVideos("snippet", array('id' => $source->link));
+                $listresponse = $youtube->videos->listVideos("snippet", ['id' => $source->link]);
             } catch (Google_Service_Exception $e) {
                 if ($account->inuse == 1) {
                     $account->inuse = 0;
@@ -1276,19 +1641,30 @@ function mod_jitsi_get_fontawesome_icon_map() {
  */
 function mod_jitsi_inplace_editable($itemtype, $itemid, $newvalue) {
     if ($itemtype === 'recordname') {
-        global $DB;
-        $record = $DB->get_record('jitsi_record', array('id' => $itemid), '*', MUST_EXIST);
+        global $DB, $PAGE;
+        $record = $DB->get_record('jitsi_record', ['id' => $itemid], '*', MUST_EXIST);
         // Must call validate_context for either system, or course or course module context.
         // This will both check access and set current context.
-        \external_api::validate_context(context_system::instance());
+        $record  = $DB->get_record('jitsi_record', ['id' => $itemid], '*', MUST_EXIST);
+        $jitsi   = $DB->get_record('jitsi', ['id' => $record->jitsi], '*', MUST_EXIST);
+        $course  = $DB->get_record('course', ['id' => $jitsi->course], '*', MUST_EXIST);
+        $cm      = get_coursemodule_from_instance('jitsi', $jitsi->id, $course->id, false, MUST_EXIST);
+        $context = context_module::instance($cm->id);
+        $PAGE->set_context($context);
         // Clean input and update the record.
         $newvalue = clean_param($newvalue, PARAM_NOTAGS);
-        $DB->update_record('jitsi_record', array('id' => $itemid, 'name' => $newvalue));
+        $DB->update_record('jitsi_record', ['id' => $itemid, 'name' => $newvalue]);
         // Prepare the element for the output.
         $record->name = $newvalue;
-        return new \core\output\inplace_editable('mod_jitsi', 'recordname', $record->id, true,
-            format_string($record->name), $record->name, get_string('editrecordname', 'jitsi'),
-                get_string('newvaluefor', 'jitsi') . format_string($record->name));
+        return new \core\output\inplace_editable(
+            'mod_jitsi',
+            'recordname',
+            $record->id,
+            true,
+            format_string($record->name),
+            $record->name,
+            get_string('editrecordname', 'jitsi'),
+            get_string('newvaluefor', 'jitsi') . format_string($record->name));
     }
 }
 
@@ -1303,6 +1679,26 @@ function getminutes($contextinstanceid, $userid) {
         .' and contextinstanceid = '.$contextinstanceid.' and action = \'participating\'';
     $minutos = $DB->get_records_sql($sqlminutos);
     return count($minutos);
+}
+
+/**
+ * Counts the minutes of a user in the current session
+ * @param id $contextinstanceid - context instance
+ * @param id $userid - user id
+ * @param int $init - initial time
+ * @param int $end - end time
+ */
+function getminutesdates($contextinstanceid, $userid, $init, $end) {
+    global $DB, $USER;
+    $sqlminutos = 'SELECT COUNT(*) AS minutes FROM {logstore_standard_log}
+                   WHERE userid = :userid AND contextinstanceid = :contextinstanceid
+                   AND action = \'participating\' AND timecreated BETWEEN :init AND :end';
+    $params = ['userid' => $userid,
+        'contextinstanceid' => $contextinstanceid,
+        'init' => $init,
+        'end' => $end];
+    $minutos = $DB->get_record_sql($sqlminutos, $params);
+    return $minutos->minutes;
 }
 
 /**
@@ -1382,8 +1778,8 @@ function mod_jitsi_get_completion_active_rule_descriptions($cm) {
  */
 function update_completition($cm) {
     global $DB;
-    $jitsi = $DB->get_record('jitsi', array('id' => $cm->instance), '*', MUST_EXIST);
-    if (! $course = $DB->get_record("course", array("id" => $cm->course))) {
+    $jitsi = $DB->get_record('jitsi', ['id' => $cm->instance], '*', MUST_EXIST);
+    if (! $course = $DB->get_record("course", ["id" => $cm->course])) {
         throw new \Exception("Course is misconfigured");
     }
     $completion = new completion_info($course);
@@ -1399,14 +1795,14 @@ function update_completition($cm) {
  */
 function doembedable($idvideo) {
     global $DB;
-    $client = getclientgoogleapi();
+
+    $source = $DB->get_record('jitsi_source_record', ['link' => $idvideo]);
+    $account = $DB->get_record('jitsi_record_account', ['id' => $source->account]);
+    $client = getclientgoogleapibyaccount($account);
     $youtube = new Google_Service_YouTube($client);
 
-    $source = $DB->get_record('jitsi_source_record', array('link' => $idvideo));
-    $account = $DB->get_record('jitsi_record_account', array('id' => $source->account));
-
     try {
-        $listresponse = $youtube->videos->listVideos("status", array('id' => $idvideo));
+        $listresponse = $youtube->videos->listVideos("status", ['id' => $idvideo]);
         $video = $listresponse[0];
 
         $videostatus = $video['status'];
@@ -1423,20 +1819,21 @@ function doembedable($idvideo) {
             }
         }
     } catch (Google_Service_Exception $e) {
-        $record = $DB->get_record('jitsi_record', array('source' => $source->id));
-        $jitsi = $DB->get_record('jitsi', array('id' => $record->jitsi));
+        $record = $DB->get_record('jitsi_record', ['source' => $source->id]);
+        $jitsi = $DB->get_record('jitsi', ['id' => $record->jitsi]);
         $source->embed = -1;
         $DB->update_record('jitsi_source_record', $source);
         senderror($jitsi->id, $source->userid, 'ERROR doembedable: '.$e->getMessage(), $source);
         return false;
     } catch (Google_Exception $e) {
-        $record = $DB->get_record('jitsi_record', array('source' => $source->id));
-        $jitsi = $DB->get_record('jitsi', array('id' => $record->jitsi));
+        $record = $DB->get_record('jitsi_record', ['source' => $source->id]);
+        $jitsi = $DB->get_record('jitsi', ['id' => $record->jitsi]);
         $source->embed = -1;
         $DB->update_record('jitsi_source_record', $source);
         senderror($jitsi->id, $source->userid, 'ERROR doembedable: '.$e->getMessage(), $source);
         return false;
     }
+
     return $updateresponse;
 }
 
@@ -1458,52 +1855,47 @@ function togglestate($idvideo) {
 
     $tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
 
-    $source = $DB->get_record('jitsi_source_record', array('link' => $idvideo));
-    $account = $DB->get_record('jitsi_record_account', array('id' => $source->account));
+    $source = $DB->get_record('jitsi_source_record', ['link' => $idvideo]);
+    $account = $DB->get_record('jitsi_record_account', ['id' => $source->account]);
 
     $_SESSION[$tokensessionkey] = $account->clientaccesstoken;
     $client->setAccessToken($_SESSION[$tokensessionkey]);
 
-    $t = time();
-    $timediff = $t - $account->tokencreated;
-
-    if ($timediff > 3599) {
-        if ($timediff > 3599) {
-            $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($account->clientrefreshtoken);
-            try {
-                $account->clientaccesstoken = $newaccesstoken["access_token"];
-                $newrefreshaccesstoken = $client->getRefreshToken();
-                $newrefreshaccesstoken = $client->getRefreshToken();
-                $account->clientrefreshtoken = $newrefreshaccesstoken;
-                $account->tokencreated = time();
-            } catch (Google_Service_Exception $e) {
-                if ($account->inuse == 1) {
-                    $account->inuse = 0;
-                }
-                $account->clientaccesstoken = null;
-                $account->clientrefreshtoken = null;
-                $account->tokencreated = 0;
-                $DB->update_record('jitsi_record_account', $account);
-                $client->revokeToken();
-                return false;
-            } catch (Google_Exception $e) {
-                if ($account->inuse == 1) {
-                    $account->inuse = 0;
-                }
-                $account->clientaccesstoken = null;
-                $account->clientrefreshtoken = null;
-                $account->tokencreated = 0;
-                $DB->update_record('jitsi_record_account', $account);
-                $client->revokeToken();
-                return false;
+    if ($client->isAccessTokenExpired()) {
+        $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($account->clientrefreshtoken);
+        try {
+            $account->clientaccesstoken = $newaccesstoken["access_token"];
+            $newraccesstfreshaccesstoken = $client->getRefreshToken();
+            $newrefreshaccesstoken = $client->getRefreshToken();
+            $account->clientrefreshtoken = $newrefreshaccesstoken;
+            $account->tokencreated = time();
+        } catch (Google_Service_Exception $e) {
+            if ($account->inuse == 1) {
+                $account->inuse = 0;
             }
+            $account->clientaccesstoken = null;
+            $account->clientrefreshtoken = null;
+            $account->tokencreated = 0;
+            $DB->update_record('jitsi_record_account', $account);
+            $client->revokeToken();
+            return false;
+        } catch (Google_Exception $e) {
+            if ($account->inuse == 1) {
+                $account->inuse = 0;
+            }
+            $account->clientaccesstoken = null;
+            $account->clientrefreshtoken = null;
+            $account->tokencreated = 0;
+            $DB->update_record('jitsi_record_account', $account);
+            $client->revokeToken();
+            return false;
         }
     }
 
     $youtube = new Google_Service_YouTube($client);
 
     try {
-        $listresponse = $youtube->videos->listVideos("status", array('id' => $idvideo));
+        $listresponse = $youtube->videos->listVideos("status", ['id' => $idvideo]);
         $video = $listresponse[0];
 
         $videostatus = $video['status'];
@@ -1572,14 +1964,66 @@ function getclientgoogleapi() {
 
     $tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
 
-    $account = $DB->get_record('jitsi_record_account', array('inuse' => 1));
+    $account = $DB->get_record('jitsi_record_account', ['inuse' => 1]);
     $_SESSION[$tokensessionkey] = $account->clientaccesstoken;
     $client->setAccessToken($_SESSION[$tokensessionkey]);
 
-    $t = time();
-    $timediff = $t - $account->tokencreated;
+    if ($client->isAccessTokenExpired()) {
+        $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($account->clientrefreshtoken);
+        try {
+            $account->clientaccesstoken = $newaccesstoken["access_token"];
+            $newrefreshaccesstoken = $client->getRefreshToken();
+            $newrefreshaccesstoken = $client->getRefreshToken();
+            $account->clientrefreshtoken = $newrefreshaccesstoken;
+            $account->tokencreated = time();
+        } catch (Google_Service_Exception $e) {
+            if ($account->inuse == 1) {
+                $account->inuse = 0;
+            }
+            $account->clientaccesstoken = null;
+            $account->clientrefreshtoken = null;
+            $account->tokencreated = 0;
+            $DB->update_record('jitsi_record_account', $account);
+            $client->revokeToken();
+            return false;
+        } catch (Google_Exception $e) {
+            if ($account->inuse == 1) {
+                $account->inuse = 0;
+            }
+            $account->clientaccesstoken = null;
+            $account->clientrefreshtoken = null;
+            $account->tokencreated = 0;
+            $DB->update_record('jitsi_record_account', $account);
+            $client->revokeToken();
+            return false;
+        }
+    }
+    return $client;
+}
 
-    if ($timediff > 3599) {
+/**
+ * Get client google api
+ * @param stdClass $account - Account to get client
+ * @return Google_Client - Client google api
+ */
+function getclientgoogleapibyaccount($account) {
+    global $CFG, $DB;
+    if (!file_exists(__DIR__ . '/api/vendor/autoload.php')) {
+        throw new \Exception('please run "composer require google/apiclient:~2.0" in "' . __DIR__ .'"');
+    }
+    require_once(__DIR__ . '/api/vendor/autoload.php');
+
+    $client = new Google_Client();
+
+    $client->setClientId($CFG->jitsi_oauth_id);
+    $client->setClientSecret($CFG->jitsi_oauth_secret);
+
+    $tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
+
+    $_SESSION[$tokensessionkey] = $account->clientaccesstoken;
+    $client->setAccessToken($_SESSION[$tokensessionkey]);
+
+    if ($client->isAccessTokenExpired()) {
         $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($account->clientrefreshtoken);
         try {
             $account->clientaccesstoken = $newaccesstoken["access_token"];
@@ -1628,13 +2072,16 @@ function getminutesfromlastconexion($cmid, $user) {
     return $usersconnected->timecreated;
 }
 
+/**
+ * Change account.
+ */
 function changeaccount() {
     global $DB;
 
     $sql = 'select * from {jitsi_record_account} where {jitsi_record_account}.inqueue = 1 and
      {jitsi_record_account}.clientaccesstoken != \'\' and {jitsi_record_account}.clientrefreshtoken != \'\' order by id asc';
     $accounts = $DB->get_records_sql($sql);
-    $accountinuse = $DB->get_record('jitsi_record_account', array('inuse' => 1));
+    $accountinuse = $DB->get_record('jitsi_record_account', ['inuse' => 1]);
     if ($accounts == null) {
         return $accountinuse->id;
     }
@@ -1653,44 +2100,57 @@ function changeaccount() {
 }
 
 /**
- * Returns description of method parameters
+ * Send an error message to a user in a Jitsi session.
  *
- * @param int $jitsi Jitsi session id
- * @param int $user User id
- * @param string $error Error message
- * @param int $cmid Course Module id
+ * @param object $jitsi Object representing the Jitsi session.
+ * @param object $user Object representing the user to whom the error message will be sent.
+ * @param string $error Error message to be sent to the user.
+ * @param string $source Source of the error.
  */
 function senderror($jitsi, $user, $error, $source) {
     global $PAGE, $DB, $CFG;
-    $jitsiob = $DB->get_record('jitsi', array('id' => $jitsi));
+    $jitsiob = $DB->get_record('jitsi', ['id' => $jitsi]);
     $cm = get_coursemodule_from_instance('jitsi', $jitsi);
     $cmid = $cm->id;
     $PAGE->set_context(context_module::instance($cmid));
 
     $admins = get_admins();
-    $account = $DB->get_record('jitsi_record_account', array('id' => $source->account));
+    $account = $DB->get_record('jitsi_record_account', ['id' => $source->account]);
     $DB->update_record('jitsi', $jitsiob);
 
-    $user = $DB->get_record('user', array('id' => $user));
+    $user = $DB->get_record('user', ['id' => $user]);
     $mensaje = "El usuario ".$user->firstname." ".$user->lastname.
         " ha tenido un error al intentar grabar la sesión de jitsi con id ".$jitsi."\nInfo:\n".$error." en la cuenta: ".
         $account->name." (id: ".$account->id.")\n
-    Para más información, accede a la sesión de jitsi y mira el log.\n
+    Para más información, mira el log:\n
+    LOG: ".$CFG->wwwroot."/report/log/index.php?chooselog=1&id=".$jitsiob->course."&modid=".$cmid."\n
     URL: ".$CFG->wwwroot."/mod/jitsi/view.php?id=".$cmid."\n
-    Nombre de la sesión: ".$DB->get_record('jitsi', array('id' => $jitsi))->name."\n
-    Curso: ".$DB->get_record('course', array('id' => $DB->get_record('jitsi', array('id' => $jitsi))->course))->fullname."\n
+    Nombre de la sesión: ".$DB->get_record('jitsi', ['id' => $jitsi])->name."\n
+    Curso: ".$DB->get_record('course', ['id' => $DB->get_record('jitsi', ['id' => $jitsi])->course])->fullname."\n
     Usuario: ".$user->username."\n";
     foreach ($admins as $admin) {
         email_to_user($admin, $admin, "ERROR JITSI! el usuario: "
             .$user->username." ha tenido un error en el jitsi: ".$jitsi, $mensaje);
     }
 
-    $event = \mod_jitsi\event\jitsi_error::create(array(
+    $event = \mod_jitsi\event\jitsi_error::create([
         'objectid' => $cmid,
         'context' => $PAGE->context,
-        'other' => array('error' => $error, 'account' => $account->id)
-    ));
+        'other' => ['error' => $error, 'account' => $account->id],
+    ]);
     $event->add_record_snapshot('course', $PAGE->course);
     $event->add_record_snapshot('jitsi', $jitsiob);
     $event->trigger();
+}
+
+
+/**
+ * Normalizes the session name by removing any special characters or spaces.
+ *
+ * @param string $session The session name to be normalized.
+ * @return string The normalized session name.
+ */
+function normalizesessionname($session) {
+    $normalized = preg_replace('/[^a-zA-Z0-9\-_]/', '', $session);
+    return $normalized;
 }

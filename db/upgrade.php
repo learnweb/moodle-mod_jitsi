@@ -128,7 +128,7 @@ function xmldb_jitsi_upgrade($oldversion) {
 
         // Define index course (not unique) to be added to jitsi.
         $table = new xmldb_table('jitsi');
-        $index = new xmldb_index('courseindex', XMLDB_INDEX_NOTUNIQUE, array('course'));
+        $index = new xmldb_index('courseindex', XMLDB_INDEX_NOTUNIQUE, ['course']);
 
         // Add index to course field.
         if (!$dbman->index_exists($table, $index)) {
@@ -200,13 +200,17 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2021092003) {
-        if ($onprivatesessionloggedin = $DB->get_record('config_plugins', array('name' =>
-            'message_provider_mod_jitsi_onprivatesession_loggedin'))) {
+        if ($onprivatesessionloggedin = $DB->get_record('config_plugins',
+            [
+                'name' => 'message_provider_mod_jitsi_onprivatesession_loggedin',
+            ])) {
             $onprivatesessionloggedin->value = 'airnotifier,popup';
             $DB->update_record('config_plugins', $onprivatesessionloggedin);
         }
-        if ($onprivatesessionloggedoff = $DB->get_record('config_plugins', array('name' =>
-            'message_provider_mod_jitsi_onprivatesession_loggedoff'))) {
+        if ($onprivatesessionloggedoff = $DB->get_record('config_plugins',
+            [
+                'name' => 'message_provider_mod_jitsi_onprivatesession_loggedoff',
+            ])) {
             $onprivatesessionloggedoff->value = 'airnotifier,popup';
             $DB->update_record('config_plugins', $onprivatesessionloggedoff);
         }
@@ -292,7 +296,7 @@ function xmldb_jitsi_upgrade($oldversion) {
             $dbman->add_field($tablerecord, $fieldsource);
         }
 
-        $records = $DB->get_records('jitsi_record', array());
+        $records = $DB->get_records('jitsi_record', []);
 
         foreach ($records as $record) {
             $source = new stdClass();
@@ -356,11 +360,11 @@ function xmldb_jitsi_upgrade($oldversion) {
         }
         upgrade_mod_savepoint(true, 2021110400, 'jitsi');
 
-        $records = $DB->get_records('jitsi_record', array());
+        $records = $DB->get_records('jitsi_record', []);
         if ($records) {
-            $accesstoken = $DB->get_record('config_plugins', array('name' => 'jitsi_clientaccesstoken'));
-            $refreshtoken = $DB->get_record('config_plugins', array('name' => 'jitsi_clientrefreshtoken'));
-            $tokencreated = $DB->get_record('config_plugins', array('name' => 'jitsi_tokencreated'));
+            $accesstoken = $DB->get_record('config_plugins', ['name' => 'jitsi_clientaccesstoken']);
+            $refreshtoken = $DB->get_record('config_plugins', ['name' => 'jitsi_clientrefreshtoken']);
+            $tokencreated = $DB->get_record('config_plugins', ['name' => 'jitsi_tokencreated']);
 
             $account = new stdClass();
             $account->name = 'Migrated';
@@ -542,6 +546,43 @@ function xmldb_jitsi_upgrade($oldversion) {
 
         // Jitsi savepoint reached.
         upgrade_mod_savepoint(true, 2023052901, 'jitsi');
+    }
+
+    if ($oldversion < 2023111500) {
+
+        // Define field inqueue to be added to jitsi_record_account.
+        $table = new xmldb_table('jitsi');
+        $field = new xmldb_field('sessionwithtoken', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'sourcerecord');
+
+        // Conditionally launch add field inqueue.
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('tokeninvitacion', XMLDB_TYPE_TEXT, null, null, null, null, null);
+
+        // Conditionally launch add field inqueue.
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Jitsi savepoint reached.
+        upgrade_mod_savepoint(true, 2023111500, 'jitsi');
+    }
+
+    if ($oldversion < 2024011200) {
+        $table = new xmldb_table('jitsi');
+        $field = new xmldb_field('tokeninterno', XMLDB_TYPE_TEXT, null, null, null, null, null);
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $records = $DB->get_records('jitsi');
+        foreach ($records as $record) {
+            $record->tokeninterno = bin2hex(random_bytes(32));
+            $DB->update_record('jitsi', $record);
+        }
+        upgrade_mod_savepoint(true, 2024011200, 'jitsi');
     }
 
     /*
