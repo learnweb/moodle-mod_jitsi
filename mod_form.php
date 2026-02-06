@@ -27,7 +27,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once($CFG->dirroot.'/course/moodleform_mod.php');
+require_once($CFG->dirroot . '/course/moodleform_mod.php');
 
 /**
  * Jitsi settings form.
@@ -104,12 +104,16 @@ class mod_jitsi_mod_form extends moodleform_mod {
         $mform->disabledIf('minpretime', 'timeopen[enabled]');
         $mform->addHelpButton('minpretime', 'minpretime', 'jitsi');
 
-        if ($CFG->jitsi_invitebuttons == 1) {
+        if (get_config('mod_jitsi', 'invitebuttons') == 1) {
             $optionsinvitation = ['defaulttime' => time() + 86400, 'optional' => true];
             $mform->addElement('header', 'invitations', get_string('externalinvitations', 'jitsi'));
             $mform->addElement('static', 'linkexplication', '', get_string('staticinvitationlinkcapabilityex', 'jitsi'));
-            $mform->addElement('date_time_selector', 'validitytime',
-                get_string('finishinvitation', 'jitsi'), $optionsinvitation);
+            $mform->addElement(
+                'date_time_selector',
+                'validitytime',
+                get_string('finishinvitation', 'jitsi'),
+                $optionsinvitation,
+            );
             if (!has_capability('mod/jitsi:createlink', $PAGE->context)) {
                 $mform->hardFreeze('validitytime');
             }
@@ -125,8 +129,12 @@ class mod_jitsi_mod_form extends moodleform_mod {
             $mform->addElement('hidden', 'token', $token);
             $mform->setDefault('token', $token);
 
-            $urlinvitacion = $CFG->wwwroot.'/mod/jitsi/formuniversal.php?t='.$token;
+            $urlinvitacion = $CFG->wwwroot . '/mod/jitsi/formuniversal.php?t=' . $token;
             $mform->addElement('static', 'urltoken', get_string('urlinvitacion', 'jitsi'), $urlinvitacion);
+            if (get_config('mod_jitsi', 'sharestream')) {
+                $urlinvitacionrecord = $CFG->wwwroot . '/mod/jitsi/recordun.php?t=' . $token;
+                $mform->addElement('static', 'urltokenrecord', get_string('urlinvitacionrecord', 'jitsi'), $urlinvitacionrecord);
+            }
             $mform->setType('token', PARAM_TEXT);
         } else {
             if (!isset($this->current->token)) {
@@ -150,19 +158,26 @@ class mod_jitsi_mod_form extends moodleform_mod {
      * @return array List of added element names, or names of wrapping group elements.
      */
     public function add_completion_rules() {
+        global $CFG;
+        if ($CFG->branch < 403) {
+            $suffix = '';
+        } else {
+            $suffix = $this->get_suffix();
+        }
 
         $mform =&  $this->_form;
 
         $group = [
-            $mform->createElement('checkbox', 'completionminutesenabled', ' ', get_string('completionminutesex', 'jitsi')),
-            $mform->createElement('text', 'completionminutes', ' ', ['size' => 3]),
+            $mform->createElement('checkbox', 'completionminutesenabled' . $suffix, ' ',
+              get_string('completionminutesex', 'jitsi')),
+            $mform->createElement('text', 'completionminutes' . $suffix, ' ', ['size' => 3]),
         ];
-        $mform->setType('completionminutes', PARAM_INT);
-        $mform->addGroup($group, 'completionminutesgroup', get_string('completionminutes', 'jitsi'), [' '], false);
-        $mform->addHelpButton('completionminutesgroup', 'completionminutes', 'jitsi');
-        $mform->disabledIf('completionminutes', 'completionminutesenabled', 'notchecked');
+        $mform->setType('completionminutes' . $suffix, PARAM_INT);
+        $mform->addGroup($group, 'completionminutesgroup' . $suffix, get_string('completionminutes', 'jitsi'), [' '], false);
+        $mform->addHelpButton('completionminutesgroup' . $suffix, 'completionminutes', 'jitsi');
+        $mform->disabledIf('completionminutes' . $suffix, 'completionminutesenabled', 'notchecked');
 
-        return ['completionminutesgroup'];
+        return ['completionminutesgroup' . $suffix];
     }
 
     /**
@@ -172,13 +187,21 @@ class mod_jitsi_mod_form extends moodleform_mod {
      * @return bool True if one or more rules is enabled, false if none are.
      */
     public function completion_rule_enabled($data) {
-        return (!empty($data['completionminutesenabled']) && $data['completionminutes'] != 0);
+        global $CFG;
+        if ($CFG->branch < 403) {
+            $suffix = '';
+        } else {
+            $suffix = $this->get_suffix();
+        }
+
+        return (!empty($data['completionminutesenabled' . $suffix]) && $data['completionminutes' . $suffix] != 0);
     }
 
     /**
      * Get Data
      */
     public function get_data() {
+        global $DB;
         $data = parent::get_data();
         if (!$data) {
             return $data;
@@ -189,6 +212,26 @@ class mod_jitsi_mod_form extends moodleform_mod {
                 $data->completionminutes = 0;
             }
         }
+
+        if ($data->tokeninvitacion != null) {
+            $sql = "SELECT * FROM {jitsi} WHERE " . $DB->sql_compare_text('tokeninterno') . " = " .
+                $DB->sql_compare_text(':tokeninvitacion');
+            $params = ['tokeninvitacion' => $data->tokeninvitacion];
+            $principal = $DB->get_record_sql($sql, $params);
+            $data->timeopen = $principal->timeopen;
+            $data->timeclose = $principal->timeclose;
+        }
+
+        $sql = "SELECT * FROM {jitsi} WHERE " . $DB->sql_compare_text('tokeninvitacion') . " = :tokeninterno";
+        $params = ['tokeninterno' => $data->tokeninterno];
+        $secundarias = $DB->get_records_sql($sql, $params);
+        foreach ($secundarias as $secundaria) {
+            $secundaria->timeopen = $data->timeopen;
+            $secundaria->timeclose = $data->timeclose;
+            $DB->update_record('jitsi', $secundaria);
+            rebuild_course_cache($secundaria->course, true);
+        }
+
         return $data;
     }
 
@@ -204,24 +247,30 @@ class mod_jitsi_mod_form extends moodleform_mod {
         $errors = parent::validation($data, $files);
 
         // Check open and close times are consistent.
-        if ($data['timeopen'] != 0 && $data['timeclose'] != 0 &&
-                $data['timeclose'] < $data['timeopen']) {
+        if (
+            $data['timeopen'] != 0 && $data['timeclose'] != 0 &&
+            $data['timeclose'] < $data['timeopen']
+        ) {
             $errors['timeclose'] = get_string('closebeforeopen', 'jitsi');
         }
 
         // Check validitity time is consistent with open and close times.
-        if (isset($data['validitytime']) && $data['validitytime'] != 0) {
-            if (($data['timeopen'] != 0 && $data['validitytime'] < $data['timeopen']) ||
-                ($data['timeclose'] != 0 && $data['validitytime'] > $data['timeclose'])) {
+        if (
+            isset($data['validitytime']) &&
+            $data['validitytime'] != 0
+        ) {
+            if (
+                ($data['timeopen'] != 0 && $data['validitytime'] < $data['timeopen']) ||
+                ($data['timeclose'] != 0 && $data['validitytime'] > $data['timeclose'])
+            ) {
                 $errors['validitytime'] = get_string('validitytimevalidation', 'jitsi');
             }
         }
         if (isset($data['validitytime']) && $data['validitytime'] <= time() && $data['validitytime'] != 0) {
             $errors['validitytime'] = get_string('tokeninvitationnotvalid', 'jitsi');
-
         }
         if ($data['sessionwithtoken'] == 1) {
-            $sql = "select * from {jitsi} where tokeninterno = '".$data['tokeninvitacion']."'";
+            $sql = "select * from {jitsi} where tokeninterno = '" . $data['tokeninvitacion'] . "'";
             if ($DB->get_record_sql($sql) == null) {
                 $errors['tokeninvitacion'] = get_string('tokeninvitationvalidation', 'jitsi');
             }

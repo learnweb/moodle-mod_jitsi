@@ -85,7 +85,6 @@ class mobile {
 
             $intro = str_replace(['<h4', '<h5', '<h6'], '<h2', $intro);
             $intro = str_replace(['</h4>', '</h5>', '</h6>'], '</h2>', $intro);
-
         } else {
             $intro = "";
         }
@@ -96,18 +95,18 @@ class mobile {
         }
 
         $nom = null;
-        switch ($CFG->jitsi_id) {
+        switch (get_config('mod_jitsi', 'id')) {
             case 'username':
                 $nom = $USER->username;
                 break;
             case 'nameandsurname':
-                $nom = $USER->firstname.' '.$USER->lastname;
+                $nom = $USER->firstname . ' ' . $USER->lastname;
                 break;
             case 'alias':
                 break;
         }
 
-        $fieldssessionname = $CFG->jitsi_sesionname;
+        $fieldssessionname = get_config('mod_jitsi', 'sesionname');
 
         $allowed = explode(',', $fieldssessionname);
         $max = count($allowed);
@@ -117,11 +116,11 @@ class mobile {
         for ($i = 0; $i < $max; $i++) {
             if ($i != $max - 1) {
                 if ($allowed[$i] == 0) {
-                    $sesparam .= string_sanitize($course->shortname).$optionsseparator[$CFG->jitsi_separator];
+                    $sesparam .= string_sanitize($course->shortname) . $optionsseparator[get_config('mod_jitsi', 'separator')];
                 } else if ($allowed[$i] == 1) {
-                    $sesparam .= $jitsi->id.$optionsseparator[$CFG->jitsi_separator];
+                    $sesparam .= $jitsi->id . $optionsseparator[get_config('mod_jitsi', 'separator')];
                 } else if ($allowed[$i] == 2) {
-                    $sesparam .= string_sanitize($jitsi->name).$optionsseparator[$CFG->jitsi_separator];
+                    $sesparam .= string_sanitize($jitsi->name) . $optionsseparator[get_config('mod_jitsi', 'separator')];
                 }
             } else {
                 if ($allowed[$i] == 0) {
@@ -135,8 +134,8 @@ class mobile {
         }
 
         $help = "";
-        if ($CFG->jitsi_help) {
-            $help = str_replace(['<h2', '<h3'], '<h1', $CFG->jitsi_help);
+        if (get_config('mod_jitsi', 'help')) {
+            $help = str_replace(['<h2', '<h3'], '<h1', get_config('mod_jitsi', 'help'));
             $help = str_replace(['</h2>', '</h3>'], '</h1>', $help);
 
             $help = str_replace(['<h4', '<h5', '<h6'], '<h2>', $help);
@@ -144,7 +143,7 @@ class mobile {
         }
 
         $contextuserpic = $DB->get_record('context', ['instanceid' => $USER->id, 'contextlevel' => 30]);
-        $avatar = $CFG->wwwroot.'/pluginfile.php/'.$contextuserpic->id.'/user/icon/boost/f1';
+        $avatar = $CFG->wwwroot . '/pluginfile.php/' . $contextuserpic->id . '/user/icon/boost/f1';
 
         $data = [
             'avatar' => $avatar,
@@ -156,7 +155,7 @@ class mobile {
             'help' => $help,
             'intro' => $intro,
             'title' => format_string($jitsi->name),
-            'room' => str_replace([' ', ':', '"'], '', $sesparam),
+            'room' => preg_replace('/[^a-zA-Z0-9\-_]/', '', $sesparam),
             'minpretime' => $jitsi->minpretime,
         ];
 
@@ -191,7 +190,24 @@ class mobile {
      * @return array HTML, javascript and otherdata
      */
     public static function mobile_session_view($args) {
-        global $OUTPUT, $CFG;
+        global $OUTPUT, $CFG, $DB;
+        $serverid = get_config('mod_jitsi', 'server');
+
+        // Default values for when no server is configured.
+        $servertype = 0;
+        $appid = null;
+        $domain = 'meet.jit.si';
+        $serversecret = null;
+
+        if (!empty($serverid)) {
+            $server = $DB->get_record('jitsi_servers', ['id' => $serverid]);
+            if ($server) {
+                $servertype = $server->type;
+                $appid = $server->appid;
+                $domain = $server->domain;
+                $serversecret = $server->secret;
+            }
+        }
 
         if ($args['appversioncode'] >= 3950) {
             $foldername = 'ionic5';
@@ -203,7 +219,7 @@ class mobile {
         $cmid = $args['cmid'];
         $nombre = $args['nom'];
         $session = $args['ses'];
-        $sessionnorm = str_replace([' ', ':', '"'], '', $session);
+        $sessionnorm = preg_replace('/[^a-zA-Z0-9\-_]/', '', $session);
         $avatar = $args['avatar'];
         $teacher = $args['t'];
 
@@ -242,42 +258,38 @@ class mobile {
                 "group" => "",
             ],
             "aud" => "jitsi",
-            "iss" => $CFG->jitsi_app_id,
-            "sub" => $CFG->jitsi_domain,
+            "iss" => $appid,
+            "sub" => $domain,
             "room" => urlencode($sessionnorm),
             "exp" => time() + 24 * 3600,
             "moderator" => $teacher,
         ], JSON_UNESCAPED_SLASHES);
         $base64urlpayload = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
 
-        $secret = $CFG->jitsi_secret;
-        $signature = hash_hmac('sha256', $base64urlheader . "." . $base64urlpayload, $secret, true);
+        $signature = hash_hmac('sha256', $base64urlheader . "." . $base64urlpayload, $serversecret, true);
         $base64urlsignature = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($signature));
 
         $jwt = $base64urlheader . "." . $base64urlpayload . "." . $base64urlsignature;
 
-        $desktop = '';
-        if (has_capability('mod/jitsi:sharedesktop', $context)) {
-            $desktop = 'desktop';
-        }
+        $desktop = 'desktop';
 
         $youtubeoption = '';
-        if ($CFG->jitsi_shareyoutube == 1) {
+        if (get_config('mod_jitsi', 'shareyoutube') == 1) {
             $youtubeoption = 'sharedvideo';
         }
 
         $bluroption = '';
-        if ($CFG->jitsi_blurbutton == 1) {
+        if (get_config('mod_jitsi', 'blurbutton') == 1) {
             $bluroption = 'videobackgroundblur';
         }
 
         $security = '';
-        if ($CFG->jitsi_securitybutton == 1) {
+        if (get_config('mod_jitsi', 'securitybutton') == 1) {
             $security = 'security';
         }
 
         $invite = '';
-        if ($CFG->jitsi_invitebuttons == 1) {
+        if (get_config('mod_jitsi', 'invitebuttons') == 1) {
             $invite = 'invite';
         }
         $muteeveryone = '';
@@ -287,34 +299,36 @@ class mobile {
             $mutevideoeveryone = 'mute-video-everyone';
         }
 
-        $buttons = "[\"microphone\",\"camera\",\"closedcaptions\",\"".$desktop."\",\"fullscreen\",";
+        $buttons = "[\"microphone\",\"camera\",\"closedcaptions\",\"" . $desktop . "\",\"fullscreen\",";
         $buttons .= "\"fodeviceselection\",\"hangup\",\"profile\",\"chat\",\"recording\",\"etherpad\",";
-        $buttons .= "\"".$youtubeoption."\",\"settings\",\"raisehand\",\"videoquality\",\"filmstrip\",";
-        $buttons .= "\"".$invite."\",\"feedback\",\"stats\",\"shortcuts\",\"tileview\",\"".$bluroption."\",";
-        $buttons .= "\"download\",\"help\",\"".$muteeveryone."\",\"".$mutevideoeveryone."\",\"".$security."\"]";
+        $buttons .= "\"" . $youtubeoption . "\",\"settings\",\"raisehand\",\"videoquality\",\"filmstrip\",";
+        $buttons .= "\"" . $invite . "\",\"feedback\",\"stats\",\"shortcuts\",\"tileview\",\"" . $bluroption . "\",";
+        $buttons .= "\"download\",\"help\",\"" . $muteeveryone . "\",\"" . $mutevideoeveryone . "\",\"" . $security . "\"]";
 
         $data = [];
-        if ($CFG->jitsi_app_id != null && $CFG->jitsi_secret != null) {
-            $data['jwt'] = 'jwt='.$jwt;
+        if ($appid != null && $serversecret != null) {
+            $data['jwt'] = 'jwt=' . $jwt;
         }
 
-        $config = '&config.channelLastN='.$CFG->jitsi_channellastcam;
+        $config = '&config.channelLastN=' . get_config('mod_jitsi', 'channellastcam');
         $config .= '&config.startWithAudioMuted=true';
         $config .= '&config.startWithVideoMuted=true';
-        if ($CFG->jitsi_deeplink == 0) {
+        if (get_config('mod_jitsi', 'deeplink') == 0) {
             $config .= '&config.disableDeepLinking=true';
         }
         $config .= '&config.disableProfile=true';
-        $config .= '&config.toolbarButtons='.urlencode($buttons);
+        $config .= '&config.toolbarButtons=' . urlencode($buttons);
         $data['config'] = $config;
-        $data['displayName'] = 'userInfo.displayName="'.$nombre.'"';
+        $data['displayName'] = 'userInfo.displayName="' . $nombre . '"';
 
         $interfaceconfig .= '&interfaceConfig.SHOW_JITSI_WATERMARK=false';
-        $interfaceconfig .= '&interfaceConfig.JITSI_WATERMARK_LINK='.urlencode("'".$CFG->jitsi_watermarklink."'");
+        $interfaceconfig .= '&interfaceConfig.JITSI_WATERMARK_LINK=' . urlencode(
+            "'" . get_config('mod_jitsi', 'watermarklink') . "'"
+        );
         $data['interface_config'] = $interfaceconfig;
 
         $data['is_desktop'] = $args['appisdesktop'];
-        $data['jitsi_domain'] = $CFG->jitsi_domain;
+        $data['jitsi_domain'] = $domain;
         $data['room'] = $sessionnorm;
 
         return [
@@ -337,10 +351,10 @@ class mobile {
  * @param boolean $anal - If set to *true*, will remove all non-alphanumeric characters.
  */
 function string_sanitize($string, $forcelowercase = true, $anal = false) {
-    $strip = ["~", "`", "!", "@", "#", "$", "%", "^", "&", "*", "(", ")",
-            "_", "=", "+", "[", "{", "]", "}", "\\", "|", ";", ":", "\"",
-            "'", "&#8216;", "&#8217;", "&#8220;", "&#8221;", "&#8211;", "&#8212;",
-            "â€”", "â€“", ",", "<", ".", ">", "/", "?",
+    $strip = ['~', chr(96), '!', '@', '#', '$', '%', '^', '&', '*', '(', ')',
+            '_', '=', '+', '[', '{', ']', '}', '\\', '|', ';', ':', '"',
+            "'", '&#8216;', '&#8217;', '&#8220;', '&#8221;', '&#8211;', '&#8212;',
+            'â€"', 'â€"', ',', '<', '.', '>', '/', '?',
         ];
     $clean = trim(str_replace($strip, "", strip_tags($string)));
     $clean = preg_replace('/\s+/', "-", $clean);

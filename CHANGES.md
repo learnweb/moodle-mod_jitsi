@@ -1,4 +1,109 @@
 # Changelog
+## v4.2.0 (2025012700)
+# Fixed
+ * Mobile app error
+ * Cache error
+# Added
+ * Add channellast configuration
+ * **GCP Auto-Managed Servers**: Create Jitsi servers in Google Cloud Platform with one click
+ * Automatic VM provisioning with Debian 12
+ * JWT authentication automatically configured
+ * Static IP address management (automatic reservation and reuse)
+ * Let's Encrypt SSL certificate provisioning
+ * Real-time server status monitoring (Running, Stopped, Provisioning, Error)
+ * Start/Stop VM instances from Moodle interface to save costs
+ * Detailed provisioning progress modal with status updates
+ * DNS configuration helper with copy-to-clipboard functionality
+ * Automatic cleanup of failed provisioning attempts
+ * **Improved Server Management Interface**:
+ * Separated views: table view for listing servers, dedicated form view for add/edit
+ * "Add new server" button in table view
+ * Cancel button in form view for better navigation
+ * Clearer visual organization
+# Changed
+ * Removed "Deprecated" settings section (watermark link and simultaneous cameras)
+ * Server management page now shows only relevant content based on action (list or form)
+# Limitations
+ * ⚠️ **Recording not yet supported** on GCP auto-managed servers
+ * Recording and live streaming buttons are disabled on servers created via GCP
+ * For recording functionality, use self-hosted servers (Type 1) or 8x8 servers (Type 2)
+ * Recording support planned for future releases (v4.3+)
+
+---
+
+## v4.0 ()
+# Fixed
+ * Code style corrections
+ * Some errors in the exception strings.
+# Changed
+ * Server management. Stores and manages multiple Jitsi servers.
+ * Upgrade google api php to 2.18.4.
+ * Config parameters migration. 
+# Aded
+ * Add Google api compute.
+ 
+---
+
+## v3.5 (20025041400)
+# Fixed
+ * Escape single quotes in the username before creating the session. #134
+# Changed
+ * Upgrade google api php to 2.18.3
+ * data-toggle deprecation
+ * deprecation custom-switch
+ * deprecation text-right
+# Added
+ * Course overview integration
+
+## v3.4.13 (2025028601)
+# Fixed
+  * tokeninvitacion empty when restore.
+
+---
+
+## v3.4.12 (2025021600)
+# Fixed
+  * Fixes problem with tokeninvitacion
+  
+  ---
+
+## v3.4.11 (2024120100)
+# Fixed
+  * Fixes issue where recordings in shared sessions were not displayed in secondary sessions
+# Changed
+  * New version Google api 2.18.2
+  ---
+
+## v3.4.10 (2024111800)
+# Changed
+  * Now the attendance report has a button to view reports for a specific day
+# Fixed
+  * Final deprecation of MESSAGE_DEFAULT_LOGGEDOFF / MESSAGE_DEFAULT_LOGGEDIN
+  * Fixed problem with timeopen and timeclose on shared sessions
+
+---
+
+## v3.4.9 (2024100900)
+## Added
+	*	A button is added to generate the list of participants and attended minutes.
+	*	A page with graphs and statistics is added.
+
+---
+
+## v3.4.8 (2024092600)
+## Fixed
+  * Update mod_form.php to add completion rules with suffix based on branch version #128
+## Added
+  * Add experimental function to share stream with users outside the moodle. 
+  * Cache for getminutes functions
+## Changed
+  * Replace tabs with buttons in view.
+---
+
+## v3.4.5 (2024081300)
+## Fixed
+  * Fix inplace editable recordname in view_table.php #127
+
 ## v3.4.4 (2024050900)
 ## Fixed
   * Fixed problems new recordings table

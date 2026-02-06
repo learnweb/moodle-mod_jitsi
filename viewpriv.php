@@ -25,8 +25,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require_once(dirname(dirname(dirname(__FILE__))).'/config.php');
-require_once(dirname(__FILE__).'/lib.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
+require_once(dirname(__FILE__) . '/lib.php');
 require_once("$CFG->libdir/formslib.php");
 
 /**
@@ -84,8 +84,7 @@ if ($userstocall != null) {
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('privatesession', 'jitsi', $user->firstname));
 
-if ($CFG->jitsi_privatesessions) {
-
+if (get_config('mod_jitsi', 'privatesessions')) {
     if ($USER->id == $user->id) {
         $moderation = 1;
     } else {
@@ -93,28 +92,28 @@ if ($CFG->jitsi_privatesessions) {
     }
 
     $nom = null;
-    switch ($CFG->jitsi_id) {
+    switch (get_config('mod_jitsi', 'id')) {
         case 'username':
             $nom = $USER->username;
             break;
         case 'nameandsurname':
-            $nom = $USER->firstname.' '.$USER->lastname;
+            $nom = $USER->firstname . ' ' . $USER->lastname;
             break;
         case 'alias':
             break;
     }
     $sessionoptionsparam = ['$course->shortname', '$jitsi->id', '$jitsi->name'];
-    $fieldssessionname = $CFG->jitsi_sesionname;
+    $fieldssessionname = get_config('mod_jitsi', 'sesionname');
 
     $allowed = explode(',', $fieldssessionname);
     $max = count($allowed);
 
     if ($fromuserid) {
-        $sesparam = $SITE->shortname.'-'.$user->username.'-'.$fromuserid;
+        $sesparam = $SITE->shortname . '-' . $user->username . '-' . $fromuserid;
     } else {
-        $sesparam = $SITE->shortname.'-'.$user->username.'-'.$USER->id;
+        $sesparam = $SITE->shortname . '-' . $user->username . '-' . $USER->id;
     }
-    $avatar = $CFG->wwwroot.'/user/pix.php/'.$USER->id.'/f1.jpg';
+    $avatar = $CFG->wwwroot . '/user/pix.php/' . $USER->id . '/f1.jpg';
 
     $urlparams = [
         'avatar' => $avatar,
@@ -134,8 +133,7 @@ if ($CFG->jitsi_privatesessions) {
     echo $OUTPUT->single_button(new moodle_url('/mod/jitsi/sessionpriv.php', $urlparams), get_string('access', 'jitsi'), 'post');
 
     echo "<p></p>";
-    echo $CFG->jitsi_help;
-
+    echo get_config('mod_jitsi', 'help');
 } else {
     echo get_string('privatesessiondisabled', 'jitsi');
 }

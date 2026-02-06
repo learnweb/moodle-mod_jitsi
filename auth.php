@@ -29,9 +29,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require_once(dirname(dirname(dirname(__FILE__))).'/config.php');
-require_once(dirname(dirname(dirname(__FILE__))).'/lib/moodlelib.php');
-require_once(dirname(__FILE__).'/lib.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/lib/moodlelib.php');
+require_once(dirname(__FILE__) . '/lib.php');
 require_once(__DIR__ . '/api/vendor/autoload.php');
 
 require_login();
@@ -43,7 +43,7 @@ $PAGE->set_context(context_system::instance());
 $tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
 if ($name) {
     if (!file_exists(__DIR__ . '/api/vendor/autoload.php')) {
-        throw new \Exception('Api client not found on '.$CFG->wwwroot.'/mod/jitsi/api/vendor/autoload.php');
+        throw new \Exception('Api client not found on ' . $CFG->wwwroot . '/mod/jitsi/api/vendor/autoload.php');
     }
 
     $accountbyname = $DB->get_record('jitsi_record_account', ['name' => $name]);
@@ -59,8 +59,8 @@ if ($name) {
     unset($_SESSION[$tokensessionkey]);
     if ($accountinuse) {
         $client = new Google_Client();
-        $client->setClientId($CFG->jitsi_oauth_id);
-        $client->setClientSecret($CFG->jitsi_oauth_secret);
+        $client->setClientId(get_config('mod_jitsi', 'oauth_id'));
+        $client->setClientSecret(get_config('mod_jitsi', 'oauth_secret'));
 
         $tokensessionkey = 'token-' . "https://www.googleapis.com/auth/youtube";
         $client->setAccessToken($accountinuse->clientaccesstoken);
@@ -69,6 +69,22 @@ if ($name) {
         $timediff = $t - $accountinuse->tokencreated;
 
         if ($timediff > 3599) {
+            // Validate refresh token exists before attempting to use it.
+            if (empty($accountinuse->clientrefreshtoken)) {
+                // Mark account as not in use and throw clear error.
+                $accountinuse->inuse = 0;
+                $DB->update_record('jitsi_record_account', $accountinuse);
+                throw new moodle_exception(
+                    'error',
+                    'mod_jitsi',
+                    '',
+                    'The YouTube account "' . $accountinuse->name . '" is missing a refresh token. ' .
+                    'Please delete and re-add this account in Site administration > Plugins > Activity modules > ' .
+                    'Jitsi > Streaming/Recording accounts. Make sure to use an incognito/private browser window ' .
+                    'when re-adding the account to force Google to provide a new refresh token.'
+                );
+            }
+
             $newaccesstoken = $client->fetchAccessTokenWithRefreshToken($accountinuse->clientrefreshtoken);
 
             $accountinuse->clientaccesstoken = $newaccesstoken['access_token'];
@@ -90,29 +106,32 @@ if (!$accounttab) {
     $_SESSION[$tokensessionkey] = null;
 }
 
-if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
+if (get_config('mod_jitsi', 'oauth_id') == null || get_config('mod_jitsi', 'oauth_secret') == null) {
     echo "Empty parameters 'jitsi_oauth_id' & 'jitsi_oauth_secret'";
 } else {
     if (!file_exists(__DIR__ . '/api/vendor/autoload.php')) {
-        throw new \Exception('please run "composer require google/apiclient:~2.0" in "' . __DIR__ .'"');
+        throw new \Exception('please run "composer require google/apiclient:~2.0" in "' . __DIR__ . '"');
     }
 
     require_once(__DIR__ . '/api/vendor/autoload.php');
 
-    $oauth2clientid = $CFG->jitsi_oauth_id;
-    $oauth2clientsecret = $CFG->jitsi_oauth_secret;
+    $oauth2clientid = get_config('mod_jitsi', 'oauth_id');
+    $oauth2clientsecret = get_config('mod_jitsi', 'oauth_secret');
 
     $client = new Google_Client();
     $client->setClientId($oauth2clientid);
     $client->setClientSecret($oauth2clientsecret);
     $client->setScopes('https://www.googleapis.com/auth/youtube');
     $client->setAccessType("offline");
+    $client->setPrompt("consent"); // Force Google to always return refresh token.
 
     $httparray = explode(":", $CFG->wwwroot);
-    $principiohttp = $httparray[0].'://';
+    $principiohttp = $httparray[0] . '://';
 
-    $redirect = filter_var($principiohttp . $_SERVER['HTTP_HOST'] . $_SERVER['PHP_SELF'],
-              FILTER_SANITIZE_URL);
+    $redirect = filter_var(
+        $principiohttp . $_SERVER['HTTP_HOST'] . $_SERVER['PHP_SELF'],
+        FILTER_SANITIZE_URL
+    );
     $client->setRedirectUri($redirect);
 
     $tokensessionkey = 'token-' . $client->prepareScopes();
@@ -150,10 +169,32 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
 
             $accesstoken = $client->getAccessToken()["access_token"];
             $clientrefreshtoken = $client->getRefreshToken();
+
+            // Validate that Google returned a refresh token.
+            if (empty($clientrefreshtoken)) {
+                echo $OUTPUT->box_start('generalbox alert alert-danger');
+                echo '<h4>' . get_string('error') . '</h4>';
+                echo '<p><strong>' . get_string('refreshtokenmissing', 'jitsi') . '</strong></p>';
+                echo '<p>' . get_string('refreshtokenmissingdetail', 'jitsi') . '</p>';
+                echo '<ol>';
+                echo '<li>' . get_string('refreshtokenstep1', 'jitsi') .
+                     ' <a href="https://myaccount.google.com/permissions" target="_blank">' .
+                     'https://myaccount.google.com/permissions</a></li>';
+                echo '<li>' . get_string('refreshtokenstep2', 'jitsi') . '</li>';
+                echo '<li>' . get_string('refreshtokenstep3', 'jitsi') . '</li>';
+                echo '</ol>';
+                echo $OUTPUT->box_end();
+
+                $link = new moodle_url('/mod/jitsi/adminaccounts.php');
+                echo '<a href="' . $link . '" class="btn btn-primary">' . get_string('back') . '</a>';
+                echo $OUTPUT->footer();
+                exit;
+            }
+
             echo $OUTPUT->box(get_string('accountconnected', 'jitsi'));
 
             $link = new moodle_url('/mod/jitsi/adminaccounts.php');
-            echo '<a href='.$link.'>'.get_string('back').'</a>';
+            echo '<a href=' . $link . '>' . get_string('back') . '</a>';
 
             $account = $DB->get_record('jitsi_record_account', ['name' => $_SESSION['name']]);
 
@@ -176,19 +217,23 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
                 $account->inuse = 1;
                 $DB->update_record('jitsi_record_account', $account);
             }
-
         } catch (Google_Service_Exception $e) {
-            $htmlbody = sprintf('<p>A service error occurred: <code>%s</code></p>',
-                        htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401));
-
+            $htmlbody = sprintf(
+                '<p>A service error occurred: <code>%s</code></p>',
+                htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401)
+            );
         } catch (Google_Exception $e) {
-            $htmlbody = sprintf('<p>A service error occurred: <code>%s</code></p>',
-                        htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401));
+            $htmlbody = sprintf(
+                '<p>A service error occurred: <code>%s</code></p>',
+                htmlspecialchars(
+                    $e->getMessage(),
+                    ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401
+                )
+            );
         }
         $_SESSION[$tokensessionkey] = $client->getAccessToken();
 
         echo $OUTPUT->footer();
-
     } else if ($oauth2clientid == 'REPLACE_ME') {
         echo "<h3>Client Credentials Required</h3>";
         echo "<p>You need to set <code>\$OAUTH2_CLIENT_ID</code> and";
@@ -201,7 +246,7 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
         echo $OUTPUT->header();
 
         $rand = mt_rand();
-        $stateparameters = 'name='.$name.'&rand='.$rand;
+        $stateparameters = 'name=' . $name . '&rand=' . $rand;
         $state = base64UrlEncode($stateparameters);
         $client->setState($state);
         $_SESSION['rand'] = $rand;
@@ -212,5 +257,4 @@ if ($CFG->jitsi_oauth_id == null || $CFG->jitsi_oauth_secret == null) {
 
         echo $OUTPUT->footer();
     }
-
 }

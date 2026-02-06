@@ -37,8 +37,7 @@
  */
 function xmldb_jitsi_upgrade($oldversion) {
     global $DB;
-
-    $dbman = $DB->get_manager(); // Loads ddl manager and xmldb classes.
+    $dbman = $DB->get_manager();
 
     /*
      * And upgrade begins here. For each one, you'll need one
@@ -67,7 +66,6 @@ function xmldb_jitsi_upgrade($oldversion) {
      * First example, some fields were added to install.xml on 2007/04/01
      */
     if ($oldversion < 2007040100) {
-
         // Define field course to be added to jitsi.
         $table = new xmldb_table('jitsi');
         $field = new xmldb_field('course', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0', 'id');
@@ -88,8 +86,16 @@ function xmldb_jitsi_upgrade($oldversion) {
 
         // Define field introformat to be added to jitsi.
         $table = new xmldb_table('jitsi');
-        $field = new xmldb_field('introformat', XMLDB_TYPE_INTEGER, '4', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0',
-            'intro');
+        $field = new xmldb_field(
+            'introformat',
+            XMLDB_TYPE_INTEGER,
+            '4',
+            XMLDB_UNSIGNED,
+            XMLDB_NOTNULL,
+            null,
+            '0',
+            'intro',
+        );
 
         // Add field introformat.
         if (!$dbman->field_exists($table, $field)) {
@@ -105,11 +111,18 @@ function xmldb_jitsi_upgrade($oldversion) {
     // ... two more fields and one index were added to install.xml (note the micro increment
     // ... "01" in the last two digits of the version).
     if ($oldversion < 2007040101) {
-
         // Define field timecreated to be added to jitsi.
         $table = new xmldb_table('jitsi');
-        $field = new xmldb_field('timecreated', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0',
-            'introformat');
+        $field = new xmldb_field(
+            'timecreated',
+            XMLDB_TYPE_INTEGER,
+            '10',
+            XMLDB_UNSIGNED,
+            XMLDB_NOTNULL,
+            null,
+            '0',
+            'introformat',
+        );
 
         // Add field timecreated.
         if (!$dbman->field_exists($table, $field)) {
@@ -118,8 +131,16 @@ function xmldb_jitsi_upgrade($oldversion) {
 
         // Define field timemodified to be added to jitsi.
         $table = new xmldb_table('jitsi');
-        $field = new xmldb_field('timemodified', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0',
-            'timecreated');
+        $field = new xmldb_field(
+            'timemodified',
+            XMLDB_TYPE_INTEGER,
+            '10',
+            XMLDB_UNSIGNED,
+            XMLDB_NOTNULL,
+            null,
+            '0',
+            'timecreated',
+        );
 
         // Add field timemodified.
         if (!$dbman->field_exists($table, $field)) {
@@ -142,14 +163,11 @@ function xmldb_jitsi_upgrade($oldversion) {
     // Third example, the next day, 2007/04/02 (with the trailing 00),
     // some actions were performed to install.php related with the module.
     if ($oldversion < 2007040200) {
-
         // Insert code here to perform some actions (same as in install.php).
-
         upgrade_mod_savepoint(true, 2007040200, 'jitsi');
     }
 
     if ($oldversion < 2021060300) {
-
         // Define table jitsi_record to be created.
         $table = new xmldb_table('jitsi_record');
 
@@ -175,8 +193,16 @@ function xmldb_jitsi_upgrade($oldversion) {
 
     if ($oldversion < 2021061802) {
         $table = new xmldb_table('jitsi');
-        $field = new xmldb_field('timeclose', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0',
-            'timeopen');
+        $field = new xmldb_field(
+            'timeclose',
+            XMLDB_TYPE_INTEGER,
+            '10',
+            XMLDB_UNSIGNED,
+            XMLDB_NOTNULL,
+            null,
+            '0',
+            'timeopen',
+        );
 
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
@@ -188,8 +214,16 @@ function xmldb_jitsi_upgrade($oldversion) {
 
     if ($oldversion < 2021090100) {
         $table = new xmldb_table('jitsi');
-        $field = new xmldb_field('validitytime', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, null, null, '0',
-            'timeclose');
+        $field = new xmldb_field(
+            'validitytime',
+            XMLDB_TYPE_INTEGER,
+            '10',
+            XMLDB_UNSIGNED,
+            null,
+            null,
+            '0',
+            'timeclose',
+        );
 
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
@@ -200,17 +234,21 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2021092003) {
-        if ($onprivatesessionloggedin = $DB->get_record('config_plugins',
-            [
-                'name' => 'message_provider_mod_jitsi_onprivatesession_loggedin',
-            ])) {
+        if (
+            $onprivatesessionloggedin = $DB->get_record(
+                'config_plugins',
+                ['name' => 'message_provider_mod_jitsi_onprivatesession_loggedin']
+            )
+        ) {
             $onprivatesessionloggedin->value = 'airnotifier,popup';
             $DB->update_record('config_plugins', $onprivatesessionloggedin);
         }
-        if ($onprivatesessionloggedoff = $DB->get_record('config_plugins',
-            [
-                'name' => 'message_provider_mod_jitsi_onprivatesession_loggedoff',
-            ])) {
+        if (
+            $onprivatesessionloggedoff = $DB->get_record(
+                'config_plugins',
+                ['name' => 'message_provider_mod_jitsi_onprivatesession_loggedoff']
+            )
+        ) {
             $onprivatesessionloggedoff->value = 'airnotifier,popup';
             $DB->update_record('config_plugins', $onprivatesessionloggedoff);
         }
@@ -234,7 +272,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2021101503) {
-
         // Define table jitsi_record to be created.
         $table = new xmldb_table('jitsi_record_account');
 
@@ -270,7 +307,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2021101900) {
-
         // Define table jitsi_record to be created.
         $table = new xmldb_table('jitsi_source_record');
 
@@ -307,7 +343,6 @@ function xmldb_jitsi_upgrade($oldversion) {
             $record->source = $sourceid;
 
             $DB->update_record('jitsi_record', $record);
-
         }
         $fieldlink = new xmldb_field('link');
 
@@ -319,8 +354,16 @@ function xmldb_jitsi_upgrade($oldversion) {
 
     if ($oldversion < 2021102100) {
         $table = new xmldb_table('jitsi_source_record');
-        $field = new xmldb_field('timecreated', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, null, null, '0',
-            'account');
+        $field = new xmldb_field(
+            'timecreated',
+            XMLDB_TYPE_INTEGER,
+            '10',
+            XMLDB_UNSIGNED,
+            null,
+            null,
+            '0',
+            'account',
+        );
 
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
@@ -410,7 +453,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2022070400) {
-
         // Changing type of field name on table jitsi_record to text.
         $table = new xmldb_table('jitsi_record');
         $field = new xmldb_field('name', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL, null, null, 'visible');
@@ -423,7 +465,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2022093000) {
-
         // Changing type of field name on table jitsi_record to text.
         $table = new xmldb_table('jitsi_source_record');
         $field = new xmldb_field('embed', XMLDB_TYPE_INTEGER, '1', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0');
@@ -435,7 +476,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2022120900) {
-
         // Define field status to be added to jitsi.
         $table = new xmldb_table('jitsi');
         $field = new xmldb_field('status', XMLDB_TYPE_CHAR, '50', null, null, null, null, 'completionminutes');
@@ -450,11 +490,18 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2023011000) {
-
         // Define field status to be added to jitsi.
         $table = new xmldb_table('jitsi');
-        $field = new xmldb_field('numberofparticipants', XMLDB_TYPE_INTEGER, '3', XMLDB_UNSIGNED
-            , XMLDB_NOTNULL, null, '0', 'status');
+        $field = new xmldb_field(
+            'numberofparticipants',
+            XMLDB_TYPE_INTEGER,
+            '3',
+            XMLDB_UNSIGNED,
+            null,
+            null,
+            '0',
+            'status',
+        );
 
         // Conditionally launch add field status.
         if (!$dbman->field_exists($table, $field)) {
@@ -466,7 +513,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2023012601) {
-
         // Define field status to be dropped from jitsi.
         $table = new xmldb_table('jitsi');
         $field = new xmldb_field('status');
@@ -481,7 +527,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2023021600) {
-
         // Define field sourcerecord to be added to jitsi.
         $table = new xmldb_table('jitsi');
         $field = new xmldb_field('sourcerecord', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'numberofparticipants');
@@ -496,7 +541,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2023030700) {
-
         // Define field sourcerecord to be added to jitsi.
         $table = new xmldb_table('jitsi_record_account');
         $field = new xmldb_field('embed');
@@ -519,7 +563,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2023051001) {
-
         // Define field maxparticipants to be added to jitsi_source_record.
         $table = new xmldb_table('jitsi_source_record');
         $field = new xmldb_field('maxparticipants', XMLDB_TYPE_INTEGER, '3', null, null, null, null, 'embed');
@@ -534,7 +577,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2023052901) {
-
         // Define field inqueue to be added to jitsi_record_account.
         $table = new xmldb_table('jitsi_record_account');
         $field = new xmldb_field('inqueue', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'inuse');
@@ -549,7 +591,6 @@ function xmldb_jitsi_upgrade($oldversion) {
     }
 
     if ($oldversion < 2023111500) {
-
         // Define field inqueue to be added to jitsi_record_account.
         $table = new xmldb_table('jitsi');
         $field = new xmldb_field('sessionwithtoken', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'sourcerecord');
@@ -585,17 +626,372 @@ function xmldb_jitsi_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2024011200, 'jitsi');
     }
 
-    /*
-     * And that's all. Please, examine and understand the 3 example blocks above. Also
-     * it's interesting to look how other modules are using this script. Remember that
-     * the basic idea is to have "blocks" of code (each one being executed only once,
-     * when the module version (version.php) is updated.
-     *
-     * Lines above (this included) MUST BE DELETED once you get the first version of
-     * yout module working. Each time you need to modify something in the module (DB
-     * related, you'll raise the version and add one upgrade block here.
-     *
-     * Finally, return of upgrade result (true, all went good) to Moodle.
-     */
+    if ($oldversion < 2025021600) {
+        $table = new xmldb_table('jitsi');
+        $field = new xmldb_field('tokeninvitacion');
+
+        if ($dbman->field_exists($table, $field)) {
+            // Step 1: Update NULL values to empty string using Moodle's API (portable).
+            $records = $DB->get_records_select(
+                'jitsi',
+                $DB->sql_isempty('jitsi', 'tokeninvitacion', false, true) . ' OR tokeninvitacion IS NULL'
+            );
+            foreach ($records as $record) {
+                $record->tokeninvitacion = '';
+                $DB->update_record('jitsi', $record);
+            }
+
+            // Step 2: Create temporary field with correct type.
+            $tmpfield = new xmldb_field('tokeninvitacion_tmp', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
+            if (!$dbman->field_exists($table, $tmpfield)) {
+                $dbman->add_field($table, $tmpfield);
+            }
+
+            // Step 3: Copy data using Moodle's API (portable across all DBs).
+            $allrecords = $DB->get_records('jitsi');
+            foreach ($allrecords as $record) {
+                $update = new stdClass();
+                $update->id = $record->id;
+                $update->tokeninvitacion_tmp = empty($record->tokeninvitacion) ? '' : $record->tokeninvitacion;
+                $DB->update_record('jitsi', $update);
+            }
+
+            // Step 4: Drop old field and rename temp.
+            $dbman->drop_field($table, $field);
+            $dbman->rename_field($table, $tmpfield, 'tokeninvitacion');
+        }
+
+        upgrade_mod_savepoint(true, 2025021600, 'jitsi');
+    }
+
+    if ($oldversion < 2025101400) {
+        // Ensure old plugin config entries are renamed from 'jitsi' to 'mod_jitsi' only if they exist.
+        if ($DB->record_exists('config_plugins', ['plugin' => 'jitsi'])) {
+            $DB->execute("UPDATE {config_plugins} SET plugin = 'mod_jitsi' WHERE plugin = 'jitsi'");
+        }
+
+        upgrade_mod_savepoint(true, 2025101400, 'jitsi');
+    }
+
+    if ($oldversion < 2025101401) {
+        // Self-heal for branches missing 20241227xx merges from master.
+        // 1) Ensure the jitsi_servers table exists (equivalent to 2024122703).
+        $table = new xmldb_table('jitsi_servers');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null, null);
+            $table->add_field('name', XMLDB_TYPE_CHAR, '255', null, null, null, null, null);
+            $table->add_field('type', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0', null);
+            $table->add_field('domain', XMLDB_TYPE_CHAR, '255', null, null, null, null, null);
+            $table->add_field('appid', XMLDB_TYPE_CHAR, '255', null, null, null, null, null);
+            $table->add_field('secret', XMLDB_TYPE_CHAR, '255', null, null, null, null, null);
+            $table->add_field('eightbyeightappid', XMLDB_TYPE_CHAR, '255', null, null, null, null, null);
+            $table->add_field('eightbyeightapikeyid', XMLDB_TYPE_CHAR, '255', null, null, null, null, null);
+            $table->add_field('privatekey', XMLDB_TYPE_TEXT, null, null, null, null, null, null);
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', null);
+            $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', null);
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $dbman->create_table($table);
+        }
+
+        // 2) Ensure default server entry (equivalent to part of 2024122704).
+        if (!$DB->record_exists('jitsi_servers', ['domain' => 'meet.jit.si'])) {
+            $defaultserver = new stdClass();
+            $defaultserver->name         = 'Meet JitSi default';
+            $defaultserver->type         = 0;
+            $defaultserver->domain       = 'meet.jit.si';
+            $defaultserver->appid        = '';
+            $defaultserver->secret       = '';
+            $defaultserver->eightbyeightappid    = '';
+            $defaultserver->eightbyeightapikeyid = '';
+            $defaultserver->privatekey   = '';
+            $defaultserver->timecreated  = time();
+            $defaultserver->timemodified = time();
+            $DB->insert_record('jitsi_servers', $defaultserver);
+        }
+
+        // 3) Migrate old domain configuration into jitsi_servers if needed (remaining part of 2024122704).
+        // Try multiple legacy locations for the domain configuration.
+        $olddomain = get_config('mod_jitsi', 'domain');
+        if (empty($olddomain)) {
+            // 2024 pre-migration stored keys in core config as jitsi_*.
+            $olddomain = get_config('core', 'jitsi_domain');
+            if (empty($olddomain)) {
+                $olddomain = get_config(null, 'jitsi_domain'); // Fallback to global config.
+            }
+        }
+        if (empty($olddomain)) {
+            // Older installs may have kept values under the legacy plugin name 'jitsi'.
+            $olddomain = get_config('jitsi', 'domain');
+        }
+        if (!empty($olddomain) && $olddomain !== 'meet.jit.si') {
+            // Pull values from mod_jitsi if present; else fall back to legacy core jitsi_* keys; else legacy plugin 'jitsi'.
+            $oldtype        = get_config('mod_jitsi', 'tokentype');
+            if ($oldtype === false || $oldtype === null || $oldtype === '') {
+                $oldtype = get_config('core', 'jitsi_tokentype');
+                if ($oldtype === false || $oldtype === null || $oldtype === '') {
+                    $oldtype = get_config(null, 'jitsi_tokentype');
+                    if ($oldtype === false || $oldtype === null || $oldtype === '') {
+                        $oldtype = get_config('jitsi', 'tokentype');
+                    }
+                }
+            }
+
+            $oldappid       = get_config('mod_jitsi', 'app_id');
+            if ($oldappid === false || $oldappid === null) {
+                $oldappid = get_config('core', 'jitsi_app_id');
+                if ($oldappid === false || $oldappid === null) {
+                    $oldappid = get_config(null, 'jitsi_app_id');
+                    if ($oldappid === false || $oldappid === null) {
+                        $oldappid = get_config('jitsi', 'app_id');
+                    }
+                }
+            }
+
+            $oldsecret      = get_config('mod_jitsi', 'secret');
+            if ($oldsecret === false || $oldsecret === null) {
+                $oldsecret = get_config('core', 'jitsi_secret');
+                if ($oldsecret === false || $oldsecret === null) {
+                    $oldsecret = get_config(null, 'jitsi_secret');
+                    if ($oldsecret === false || $oldsecret === null) {
+                        $oldsecret = get_config('jitsi', 'secret');
+                    }
+                }
+            }
+
+            $old8x8appid    = get_config('mod_jitsi', '8x8app_id');
+            if ($old8x8appid === false || $old8x8appid === null) {
+                $old8x8appid = get_config('core', 'jitsi_8x8app_id');
+                if ($old8x8appid === false || $old8x8appid === null) {
+                    $old8x8appid = get_config(null, 'jitsi_8x8app_id');
+                    if ($old8x8appid === false || $old8x8appid === null) {
+                        $old8x8appid = get_config('jitsi', '8x8app_id');
+                    }
+                }
+            }
+
+            $old8x8apikeyid = get_config('mod_jitsi', '8x8apikey_id');
+            if ($old8x8apikeyid === false || $old8x8apikeyid === null) {
+                $old8x8apikeyid = get_config('core', 'jitsi_8x8apikey_id');
+                if ($old8x8apikeyid === false || $old8x8apikeyid === null) {
+                    $old8x8apikeyid = get_config(null, 'jitsi_8x8apikey_id');
+                    if ($old8x8apikeyid === false || $old8x8apikeyid === null) {
+                        $old8x8apikeyid = get_config('jitsi', '8x8apikey_id');
+                    }
+                }
+            }
+
+            $oldprivatekey  = get_config('mod_jitsi', 'privatykey');
+            if ($oldprivatekey === false || $oldprivatekey === null) {
+                $oldprivatekey = get_config('core', 'jitsi_privatykey');
+                if ($oldprivatekey === false || $oldprivatekey === null) {
+                    $oldprivatekey = get_config(null, 'jitsi_privatykey');
+                    if ($oldprivatekey === false || $oldprivatekey === null) {
+                        $oldprivatekey = get_config('jitsi', 'privatykey');
+                    }
+                }
+            }
+
+            if (!$DB->record_exists('jitsi_servers', ['domain' => $olddomain])) {
+                $server = new stdClass();
+                $server->name                 = $olddomain;
+                $server->type                 = is_numeric($oldtype) ? (int)$oldtype : 0;
+                $server->domain               = $olddomain;
+                $server->appid                = (string)$oldappid;
+                $server->secret               = (string)$oldsecret;
+                $server->eightbyeightappid    = (string)$old8x8appid;
+                $server->eightbyeightapikeyid = (string)$old8x8apikeyid;
+                $server->privatekey           = (string)$oldprivatekey;
+                $server->timecreated          = time();
+                $server->timemodified         = time();
+                $newserverid = $DB->insert_record('jitsi_servers', $server);
+                set_config('server', $newserverid, 'mod_jitsi');
+            } else {
+                $existingsrv = $DB->get_record('jitsi_servers', ['domain' => $olddomain]);
+                set_config('server', $existingsrv->id, 'mod_jitsi');
+            }
+        }
+
+        // Migrate leftover CORE config entries (config.name LIKE 'jitsi_%') into mod_jitsi.
+        $corejitsi = $DB->get_records_select('config', "name LIKE 'jitsi_%'");
+        foreach ($corejitsi as $rec) {
+            $newname = substr($rec->name, 6); // Strip 'jitsi_'
+            // Avoid overwriting existing mod_jitsi values.
+            if (!$DB->record_exists('config_plugins', ['plugin' => 'mod_jitsi', 'name' => $newname])) {
+                set_config($newname, $rec->value, 'mod_jitsi');
+            }
+        }
+        // Remove migrated CORE keys to avoid duplicates.
+        if (!empty($corejitsi)) {
+            $DB->delete_records_select('config', "name LIKE 'jitsi_%'");
+        }
+
+        // 4) Remove deprecated configs if present (equivalent to 2024122706).
+        unset_config('tokentype', 'mod_jitsi');
+        unset_config('app_id', 'mod_jitsi');
+        unset_config('secret', 'mod_jitsi');
+        unset_config('8x8app_id', 'mod_jitsi');
+        unset_config('8x8apikey_id', 'mod_jitsi');
+        unset_config('privatykey', 'mod_jitsi');
+        unset_config('domain', 'mod_jitsi');
+        // Also remove legacy core config keys if present.
+        unset_config('jitsi_tokentype');
+        unset_config('jitsi_app_id');
+        unset_config('jitsi_secret');
+        unset_config('jitsi_8x8app_id');
+        unset_config('jitsi_8x8apikey_id');
+        unset_config('jitsi_privatykey');
+        unset_config('jitsi_domain');
+
+        // 4b) Normalize plugin config names that still carry the 'jitsi_' prefix.
+        // This covers cases where entries existed in config_plugins under the legacy
+        // plugin 'jitsi' and were later renamed to 'mod_jitsi' without stripping the prefix.
+        // Result: 'mod_jitsi'|'jitsi_help'  ->  'mod_jitsi'|'help'
+        $prefixedrecords = $DB->get_records_select(
+            'config_plugins',
+            "plugin = :plugin AND name LIKE 'jitsi_%'",
+            ['plugin' => 'mod_jitsi'],
+        );
+        foreach ($prefixedrecords as $rec) {
+            $newname = substr($rec->name, 6); // Remove 'jitsi_'
+            // Do not overwrite if target exists. Keep existing target and drop the prefixed one.
+            if (!$DB->record_exists('config_plugins', ['plugin' => 'mod_jitsi', 'name' => $newname])) {
+                set_config($newname, $rec->value, 'mod_jitsi');
+            }
+            unset_config($rec->name, 'mod_jitsi');
+        }
+
+        // Also collect any lingering entries still under plugin='jitsi' and migrate them,
+        // stripping the 'jitsi_' prefix if present.
+        $legacyrecs = $DB->get_records('config_plugins', ['plugin' => 'jitsi']);
+        foreach ($legacyrecs as $rec) {
+            $newname = $rec->name;
+            if (strpos($newname, 'jitsi_') === 0) {
+                $newname = substr($newname, 6);
+            }
+            if (!$DB->record_exists('config_plugins', ['plugin' => 'mod_jitsi', 'name' => $newname])) {
+                set_config($newname, $rec->value, 'mod_jitsi');
+            }
+        }
+        // Remove legacy plugin rows after migration to avoid duplicates.
+        $DB->delete_records('config_plugins', ['plugin' => 'jitsi']);
+
+        // 8) Token fields upgrade - PORTABLE METHOD
+        $table = new xmldb_table('jitsi');
+
+        if ($dbman->field_exists($table, new xmldb_field('token'))) {
+            $records = $DB->get_records_select(
+                'jitsi',
+                $DB->sql_isempty('jitsi', 'token', false, true) . ' OR token IS NULL'
+            );
+            foreach ($records as $record) {
+                if (empty($record->token)) {
+                    $record->token = bin2hex(random_bytes(32));
+                    $DB->update_record('jitsi', $record);
+                }
+            }
+
+            $fieldtoken = new xmldb_field('token', XMLDB_TYPE_CHAR, '64', null, null, null, null);
+            try {
+                $dbman->change_field_precision($table, $fieldtoken);
+            } catch (Exception $e) {
+                $dbman->change_field_type($table, $fieldtoken);
+            }
+            $DB->execute("UPDATE {jitsi} SET token = '' WHERE token IS NULL");
+            $fieldtokennotnull = new xmldb_field('token', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL, null, null);
+            $dbman->change_field_notnull($table, $fieldtokennotnull);
+        }
+
+        if ($dbman->field_exists($table, new xmldb_field('tokeninterno'))) {
+            $records = $DB->get_records_select(
+                'jitsi',
+                $DB->sql_isempty('jitsi', 'tokeninterno', false, true) . ' OR tokeninterno IS NULL'
+            );
+            foreach ($records as $record) {
+                $record->tokeninterno = bin2hex(random_bytes(32));
+                $DB->update_record('jitsi', $record);
+            }
+
+            $tmpfield = new xmldb_field('tokeninterno_tmp', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL, null, null);
+            if (!$dbman->field_exists($table, $tmpfield)) {
+                $dbman->add_field($table, $tmpfield);
+            }
+
+            $allrecords = $DB->get_records('jitsi');
+            foreach ($allrecords as $record) {
+                $update = new stdClass();
+                $update->id = $record->id;
+                $update->tokeninterno_tmp = $record->tokeninterno;
+                $DB->update_record('jitsi', $update);
+            }
+
+            $dbman->drop_field($table, new xmldb_field('tokeninterno'));
+            $dbman->rename_field($table, $tmpfield, 'tokeninterno');
+        }
+
+        upgrade_mod_savepoint(true, 2025101401, 'jitsi');
+    }
+
+    if ($oldversion < 2025110702) {
+        // Add GCP management fields to jitsi_servers.
+        $table = new xmldb_table('jitsi_servers');
+
+        $field = new xmldb_field('gcpproject', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'privatekey');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $field = new xmldb_field('gcpzone', XMLDB_TYPE_CHAR, '100', null, null, null, null, 'gcpproject');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $field = new xmldb_field('gcpinstancename', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'gcpzone');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2025110702, 'jitsi');
+    }
+
+    if ($oldversion < 2025122000) {
+        // Add gcpstaticipname field to jitsi_servers for static IP management.
+        $table = new xmldb_table('jitsi_servers');
+
+        $field = new xmldb_field('gcpstaticipname', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'gcpinstancename');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2025122000, 'jitsi');
+    }
+
+    if ($oldversion < 2025122303) {
+        // Add provisioning tracking fields to jitsi_servers.
+        // This replaces the use of mdl_config_plugins for VM state tracking.
+        $table = new xmldb_table('jitsi_servers');
+
+        $field = new xmldb_field('gcpstaticipaddress', XMLDB_TYPE_CHAR, '45', null, null, null, '', 'gcpstaticipname');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $field = new xmldb_field('provisioningstatus', XMLDB_TYPE_CHAR, '50', null, null, null, '', 'gcpstaticipaddress');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $field = new xmldb_field('provisioningtoken', XMLDB_TYPE_CHAR, '64', null, null, null, '', 'provisioningstatus');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $field = new xmldb_field('provisioningerror', XMLDB_TYPE_TEXT, null, null, null, null, null, 'provisioningtoken');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2025122303, 'jitsi');
+    }
+
     return true;
 }
